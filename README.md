@@ -1,0 +1,101 @@
+# Swiss Board
+
+A fast, tactile venue and floor-plan whiteboard for the browser. Size up a room, drop hollow
+shapes with live dimensions, route foot-traffic arrows, pin positions, and sketch with a
+calligraphy nib — then export a clean PNG or PDF in any of six themes.
+
+Built with React 19, TypeScript, Vite, Tailwind CSS 4, Motion, Zustand and an SVG scene.
+
+## Run it
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # geometry + brush unit tests
+npm run build      # type-check and produce dist/
+npm run preview    # serve the production build
+```
+
+## What is in the box
+
+- **Infinite canvas** — dot / line / blank grids, cursor-anchored zoom (Ctrl/Cmd + wheel,
+  pinch), pan with Space-drag, middle-drag, trackpad two-finger scroll or one-finger touch.
+- **Hollow shapes** — rectangles, circles, door swings and divider walls. Resize from eight
+  handles (four on circles and doors), snap to a 24 px grid, and see dimension chips along
+  the edges. Double-click any shape to label it.
+- **Smart guides** — dashed alignment lines appear when edges or centres line up with
+  other shapes while moving.
+- **Units** — pixels, feet or metres, with a configurable `px per foot` ratio (default 10).
+- **Arrows** — drag a curved or 90° route, or click point-by-point and press Enter to finish.
+- **Calligraphy brush** — chisel nib with size, nib angle (0–180°) and theme-aware ink
+  swatches plus a custom colour picker.
+- **Position pins** — auto-numbered badges; double-click to edit number and role.
+- **Text labels**, eraser, multi-select with Shift, marquee selection.
+- **History** — Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z (or Ctrl + Y).
+- **Six themes** — Minimal Swiss, Dark Mode, Blueprint, Cyberpunk, Vellum Draft, Sage
+  Botanical. Everything — canvas, grid, strokes, arrows, toolbars — switches instantly.
+- **Floating-to-docked toolbar** — drag the `+` button; drop it within 60 px of either edge
+  and it springs into a vertical Photoshop-style rail. Drag the grip to undock.
+- **Export** — auto-cropped PNG (2×) or PDF with the active theme, grid and dimension chips.
+- **Local-first** — the board and preferences persist in `localStorage`.
+
+## Keyboard
+
+| Key | Action |
+| --- | --- |
+| `V` | Select / move |
+| `R` | Hollow shapes (rectangle, then pick others in the rail flyout) |
+| `A` | Arrow |
+| `B` | Calligraphy brush |
+| `P` | Position pin |
+| `T` | Text label |
+| `E` | Eraser |
+| `Delete` / `Backspace` | Delete selection |
+| `Ctrl/Cmd + Z` / `Ctrl/Cmd + Shift + Z` | Undo / redo |
+| `Space` + drag | Pan |
+| `Enter` | Finish a multi-point arrow |
+| `Esc` | Cancel draft / close editor / clear selection |
+
+## Architecture
+
+```
+src/
+  App.tsx                 shell, theme application, export orchestration, toast
+  store.ts                Zustand document + settings + UI state, history, persistence
+  theme.ts                six palettes, single source of truth for CSS variables
+  types.ts                document model
+  index.css               Tailwind theme mapping, Swiss UI primitives
+  lib/geometry.ts         snapping, guides, arrows, bounds, units, dimension chips
+  lib/brush.ts            chisel-nib swept path, point thinning, ids
+  lib/sample.ts           starter venue
+  lib/export.ts           SVG clone → standalone doc → canvas → PNG/PDF
+  components/Scene.tsx    all diagram elements (pure SVG)
+  components/Overlay.tsx  screen-space selection handles, guides, chips, drafts
+  components/Canvas.tsx   pointer/keyboard gestures, viewport, inline editing
+  components/Dock.tsx     floating FAB ↔ docked rail, quick add, shape flyout
+  components/SettingsModal.tsx
+  components/{TopBar,ZoomPill,BrushBar,ArrowBar}.tsx
+```
+
+Rendering is all SVG, transformed by `translate(pan) scale(zoom)`. Selection handles,
+alignment guides and dimension chips live in a **screen-space overlay** so they stay a
+constant size and never appear in exports. Export clones the live scene, drops the viewport
+transform, injects the theme's CSS variables, grid pattern and dimension chips into a
+standalone SVG, rasterises it through an `<img>` and a 2× canvas, then downloads PNG or
+wraps the raster in a jsPDF page.
+
+## Deployment
+
+The repository ships `.github/workflows/deploy.yml`: every push to `master` runs tests,
+builds with `base: './'`, and publishes `dist/` to GitHub Pages.
+
+Live site: **https://x1nsy.github.io/swiss-board/**
+
+Manual fallback:
+
+```bash
+npm run build
+# publish dist/ to the gh-pages branch, then point Pages at it
+```
+
+`public/.nojekyll` is included so Pages serves every asset untouched.
