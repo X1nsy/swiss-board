@@ -6,6 +6,8 @@ calligraphy nib — then export a clean PNG or PDF in any of six themes.
 
 Built with React 19, TypeScript, Vite, Tailwind CSS 4, Motion, Zustand and an SVG scene.
 
+![Swiss Board on the Minimal Swiss theme](docs/preview.png)
+
 ## Run it
 
 ```bash
