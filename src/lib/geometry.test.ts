@@ -145,6 +145,17 @@ describe('arrow routing', () => {
       { x: 0, y: 100 },
       { x: 60, y: 100 },
     ])
+    expect(
+      orthoPoints([
+        { x: 100, y: 100 },
+        { x: 0, y: 0 },
+      ]),
+    ).toEqual([
+      { x: 100, y: 100 },
+      { x: 0, y: 100 },
+      { x: 0, y: 0 },
+    ])
+    expect(arrowEndAngle([{ x: 100, y: 100 }, { x: 0, y: 100 }], 'ortho')).toBeCloseTo(Math.PI)
   })
 
   it('draws straight routes as a plain polyline', () => {
