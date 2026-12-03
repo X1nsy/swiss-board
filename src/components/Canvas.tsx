@@ -6,10 +6,13 @@ import {
   MAX_ZOOM,
   MIN_ZOOM,
   alignSnap,
+  arrowMidpoint,
+  boundsOfPoints,
   clamp,
   elementBounds,
   rectFromPoints,
   rectsOverlap,
+  snapPointToBoard,
   snapValue,
   unionRect,
 } from '../lib/geometry'
@@ -22,12 +25,17 @@ type Gesture =
   | { kind: 'pan'; client: Point; pan: Point }
   | { kind: 'draw'; tool: ShapeKind; start: Point }
   | { kind: 'arrowDrag'; start: Point }
+  | { kind: 'arrowPoint'; id: string; index: number }
   | { kind: 'brush' }
   | { kind: 'marquee'; start: Point }
   | { kind: 'move'; start: Point; base: Doc; ids: string[] }
   | { kind: 'resize'; start: Point; base: Doc; shape: Shape; handle: HandleId }
 
-type Editing = { kind: 'shape'; id: string } | { kind: 'label'; id: string } | { kind: 'pin'; id: string }
+type Editing =
+  | { kind: 'shape'; id: string }
+  | { kind: 'label'; id: string }
+  | { kind: 'pin'; id: string }
+  | { kind: 'arrow'; id: string }
 
 interface CanvasProps {
   sceneRef: RefObject<SVGSVGElement | null>
@@ -52,6 +60,7 @@ export function Canvas({ sceneRef }: CanvasProps) {
   const [editing, setEditing] = useState<Editing | null>(null)
   const [arrowDraft, setArrowDraft] = useState<Point[] | null>(null)
   const [arrowHover, setArrowHover] = useState<Point | null>(null)
+  const [snapPoint, setSnapPoint] = useState<Point | null>(null)
   const [panning, setPanning] = useState(false)
 
   const setDraft = useCallback((next: Draft | null) => {
@@ -86,6 +95,11 @@ export function Canvas({ sceneRef }: CanvasProps) {
     const wx = (px - pan.x) / zoom
     const wy = (py - pan.y) / zoom
     useBoard.getState().setUi({ zoom: z, pan: { x: px - wx * z, y: py - wy * z } })
+  }, [])
+
+  const snapArrowPoint = useCallback((point: Point) => {
+    const state = useBoard.getState()
+    return snapPointToBoard(point, state.doc, 14 / state.ui.zoom)
   }, [])
 
   /* --------------------------------- wheel --------------------------------- */
@@ -144,10 +158,20 @@ export function Canvas({ sceneRef }: CanvasProps) {
     if (pts.length < 2) return
     const state = useBoard.getState()
     state.commit((d) => {
-      d.arrows = [...d.arrows, { id: uid('arrow'), points: pts, mode: state.ui.arrowMode }]
+      d.arrows = [
+        ...d.arrows,
+        {
+          id: uid('arrow'),
+          points: pts,
+          mode: state.ui.arrowMode,
+          ...state.ui.arrowStyle,
+          label: '',
+        },
+      ]
     })
     setArrowDraft(null)
     setArrowHover(null)
+    setSnapPoint(null)
   }, [])
 
   const commitShape = useCallback((rect: Rect, kind: ShapeKind) => {
@@ -210,7 +234,53 @@ export function Canvas({ sceneRef }: CanvasProps) {
       setEditing({ kind: 'label', id })
     } else if (state.doc.pins.some((p) => p.id === id)) {
       setEditing({ kind: 'pin', id })
+    } else if (state.doc.arrows.some((a) => a.id === id)) {
+      state.begin()
+      setEditing({ kind: 'arrow', id })
     }
+  }, [])
+
+  const onArrowPointDown = useCallback((event: ReactPointerEvent, id: string, index: number) => {
+    event.stopPropagation()
+    event.preventDefault()
+    const state = useBoard.getState()
+    const arrow = state.doc.arrows.find((a) => a.id === id)
+    if (!arrow) return
+    if (event.altKey && arrow.points.length > 2) {
+      state.commit((d) => {
+        const target = d.arrows.find((a) => a.id === id)
+        if (target) target.points = target.points.filter((_, i) => i !== index)
+      })
+      return
+    }
+    state.begin()
+    gestureRef.current = { kind: 'arrowPoint', id, index }
+    capture(event)
+  }, [])
+
+  const onArrowPointInsert = useCallback((event: ReactPointerEvent, id: string, index: number) => {
+    event.stopPropagation()
+    event.preventDefault()
+    const state = useBoard.getState()
+    const arrow = state.doc.arrows.find((a) => a.id === id)
+    if (!arrow) return
+    const a = arrow.points[index]
+    const b = arrow.points[index + 1]
+    if (!a || !b) return
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const mid =
+      arrow.mode === 'ortho' && Math.abs(dx) > 0.5 && Math.abs(dy) > 0.5
+        ? Math.abs(dx) >= Math.abs(dy)
+          ? { x: b.x, y: a.y }
+          : { x: a.x, y: b.y }
+        : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+    state.commit((d) => {
+      const target = d.arrows.find((a) => a.id === id)
+      if (!target) return
+      target.points = [...target.points.slice(0, index + 1), mid, ...target.points.slice(index + 1)]
+    })
+    state.setSelection([id])
   }, [])
 
   const onResizeStart = useCallback(
@@ -270,10 +340,13 @@ export function Canvas({ sceneRef }: CanvasProps) {
     if (event.button !== 0) return
 
     if (state.tool === 'arrow' && arrowDraft) {
+      const snapped = snapArrowPoint(point)
       if (event.detail >= 2) {
-        commitArrow(arrowDraft)
+        commitArrow([...arrowDraft, snapped.point])
       } else {
-        setArrowDraft([...arrowDraft, point])
+        setArrowDraft([...arrowDraft, snapped.point])
+        setArrowHover(snapped.point)
+        setSnapPoint(snapped.target ? snapped.point : null)
       }
       return
     }
@@ -294,8 +367,15 @@ export function Canvas({ sceneRef }: CanvasProps) {
     }
 
     if (state.tool === 'arrow') {
-      gestureRef.current = { kind: 'arrowDrag', start: point }
-      setDraft({ kind: 'arrow', points: [point, point], mode: state.ui.arrowMode })
+      const start = snapArrowPoint(point)
+      setSnapPoint(start.target ? start.point : null)
+      gestureRef.current = { kind: 'arrowDrag', start: start.point }
+      setDraft({
+        kind: 'arrow',
+        points: [start.point, start.point],
+        mode: state.ui.arrowMode,
+        ...state.ui.arrowStyle,
+      })
       return
     }
 
@@ -364,7 +444,9 @@ export function Canvas({ sceneRef }: CanvasProps) {
     const state = useBoard.getState()
 
     if (arrowDraft && !gestureRef.current) {
-      setArrowHover(worldAt(event.clientX, event.clientY))
+      const snapped = snapArrowPoint(worldAt(event.clientX, event.clientY))
+      setArrowHover(snapped.point)
+      setSnapPoint(snapped.target ? snapped.point : null)
       return
     }
 
@@ -400,7 +482,27 @@ export function Canvas({ sceneRef }: CanvasProps) {
     }
 
     if (gesture.kind === 'arrowDrag') {
-      setDraft({ kind: 'arrow', points: [gesture.start, point], mode: state.ui.arrowMode })
+      const snapped = snapArrowPoint(point)
+      setSnapPoint(snapped.target ? snapped.point : null)
+      setDraft({
+        kind: 'arrow',
+        points: [gesture.start, snapped.point],
+        mode: state.ui.arrowMode,
+        ...state.ui.arrowStyle,
+      })
+      return
+    }
+
+    if (gesture.kind === 'arrowPoint') {
+      const arrow = state.doc.arrows.find((a) => a.id === gesture.id)
+      if (!arrow) return
+      const endpoint = gesture.index === 0 || gesture.index === arrow.points.length - 1
+      const snapped = endpoint ? snapArrowPoint(point) : { point, target: null }
+      setSnapPoint(snapped.target ? snapped.point : null)
+      state.update((d) => {
+        const target = d.arrows.find((a) => a.id === gesture.id)
+        if (target) target.points[gesture.index] = snapped.point
+      })
       return
     }
 
@@ -419,7 +521,8 @@ export function Canvas({ sceneRef }: CanvasProps) {
         .filter((s) => rectsOverlap(rect, s))
         .map((s) => s.id)
       const pins = state.doc.pins.filter((p) => rectsOverlap(rect, { x: p.x - 4, y: p.y - 4, w: 8, h: 8 }))
-      state.setSelection([...ids, ...pins.map((p) => p.id)])
+      const arrows = state.doc.arrows.filter((a) => rectsOverlap(rect, boundsOfPoints(a.points)))
+      state.setSelection([...ids, ...pins.map((p) => p.id), ...arrows.map((a) => a.id)])
       return
     }
 
@@ -480,6 +583,7 @@ export function Canvas({ sceneRef }: CanvasProps) {
     const gesture = gestureRef.current
     gestureRef.current = null
     setGuides([])
+    setSnapPoint(null)
     setPanning(false)
     if (!gesture) return
 
@@ -491,7 +595,7 @@ export function Canvas({ sceneRef }: CanvasProps) {
     }
 
     if (gesture.kind === 'arrowDrag') {
-      const end = worldAt(event.clientX, event.clientY)
+      const end = snapArrowPoint(worldAt(event.clientX, event.clientY)).point
       const distance = Math.hypot(end.x - gesture.start.x, end.y - gesture.start.y)
       if (distance > 8) {
         commitArrow([gesture.start, end])
@@ -540,6 +644,7 @@ export function Canvas({ sceneRef }: CanvasProps) {
         if (arrowDraft) {
           setArrowDraft(null)
           setArrowHover(null)
+          setSnapPoint(null)
         } else if (editing) {
           setEditing(null)
         } else {
@@ -622,12 +727,15 @@ export function Canvas({ sceneRef }: CanvasProps) {
         kind: 'arrow',
         points: [...arrowDraft, ...(arrowHover ? [arrowHover] : [])],
         mode: ui.arrowMode,
+        ...ui.arrowStyle,
       }
     : draft
 
   const editingShape = editing?.kind === 'shape' ? doc.shapes.find((s) => s.id === editing.id) : undefined
   const editingLabel = editing?.kind === 'label' ? doc.labels.find((l) => l.id === editing.id) : undefined
   const editingPin = editing?.kind === 'pin' ? doc.pins.find((p) => p.id === editing.id) : undefined
+  const editingArrow = editing?.kind === 'arrow' ? doc.arrows.find((a) => a.id === editing.id) : undefined
+  const editingArrowAnchor = editingArrow ? arrowMidpoint(editingArrow.points, editingArrow.mode) : null
 
   const setShapeLabel = (id: string, value: string) => {
     useBoard.getState().update((d) => {
@@ -640,6 +748,13 @@ export function Canvas({ sceneRef }: CanvasProps) {
     useBoard.getState().update((d) => {
       const label = d.labels.find((l) => l.id === id)
       if (label) label.text = value
+    })
+  }
+
+  const setArrowLabel = (id: string, value: string) => {
+    useBoard.getState().update((d) => {
+      const arrow = d.arrows.find((a) => a.id === id)
+      if (arrow) arrow.label = value
     })
   }
 
@@ -680,11 +795,11 @@ export function Canvas({ sceneRef }: CanvasProps) {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      onPointerLeave={() => setArrowHover(null)}
-      onContextMenu={(e) => e.preventDefault()}
-      onDoubleClick={() => {
-        if (arrowDraft) commitArrow(arrowDraft)
+      onPointerLeave={() => {
+        setArrowHover(null)
+        setSnapPoint(null)
       }}
+      onContextMenu={(e) => e.preventDefault()}
     >
       <Scene
         doc={doc}
@@ -703,7 +818,10 @@ export function Canvas({ sceneRef }: CanvasProps) {
         viewport={{ zoom: ui.zoom, pan: ui.pan }}
         draft={displayDraft}
         guides={guides}
+        snapPoint={snapPoint}
         onResizeStart={onResizeStart}
+        onArrowPointDown={onArrowPointDown}
+        onArrowPointInsert={onArrowPointInsert}
       />
 
       {arrowDraft ? (
@@ -768,6 +886,34 @@ export function Canvas({ sceneRef }: CanvasProps) {
             color: 'var(--stroke-primary)',
             caretColor: 'var(--accent-primary)',
             lineHeight: 1.15,
+          }}
+        />
+      ) : null}
+
+      {editingArrow && editingArrowAnchor ? (
+        <textarea
+          autoFocus
+          value={editingArrow.label ?? ''}
+          onChange={(e) => setArrowLabel(editingArrow.id, e.target.value)}
+          onBlur={finishEditing}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              finishEditing()
+            }
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+          placeholder="ROUTE LABEL"
+          spellCheck={false}
+          className="absolute resize-none overflow-hidden rounded-full border border-[var(--accent-primary)] bg-[var(--surface-ui)] px-3 py-1 text-center font-bold uppercase tracking-[0.06em] outline-none placeholder:text-[var(--text-muted)]"
+          style={{
+            left: Math.max(10, Math.min(window.innerWidth - 200, editingArrowAnchor.x * ui.zoom + ui.pan.x - 90)),
+            top: editingArrowAnchor.y * ui.zoom + ui.pan.y - 42,
+            width: 180,
+            height: 28,
+            fontSize: clamp(11, 12 * ui.zoom, 18),
+            color: 'var(--stroke-primary)',
+            caretColor: 'var(--accent-primary)',
           }}
         />
       ) : null}

@@ -22,10 +22,12 @@ export const DEFAULT_SETTINGS: Settings = {
   pxPerFoot: 10,
   snap: true,
   showDims: true,
+  showArrowLength: false,
 }
 
 export const DEFAULT_UI: Ui = {
   arrowMode: 'curved',
+  arrowStyle: { width: 3, head: 18, dashed: false, double: false },
   brushSize: 16,
   brushAngle: 45,
   brushColor: '#d92626',
@@ -56,6 +58,25 @@ interface BoardState {
   loadSample: () => void
 }
 
+const ARROW_MODES = ['curved', 'ortho', 'straight'] as const
+
+function normalizeDoc(doc: Doc): Doc {
+  return {
+    ...doc,
+    arrows: doc.arrows
+      .filter((arrow) => Array.isArray(arrow.points) && arrow.points.length >= 2)
+      .map((arrow) => ({
+        ...arrow,
+        mode: ARROW_MODES.includes(arrow.mode as (typeof ARROW_MODES)[number]) ? arrow.mode : 'curved',
+        width: clamp(Number(arrow.width) || 3, 2, 8),
+        head: clamp(Number(arrow.head) || 18, 10, 30),
+        dashed: Boolean(arrow.dashed),
+        double: Boolean(arrow.double),
+        label: typeof arrow.label === 'string' ? arrow.label : '',
+      })),
+  }
+}
+
 function hydrate() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -68,10 +89,15 @@ function hydrate() {
     doc.pins = Array.isArray(doc.pins) ? doc.pins : []
     doc.strokes = Array.isArray(doc.strokes) ? doc.strokes : []
     doc.labels = Array.isArray(doc.labels) ? doc.labels : []
+    const savedUi = parsed.ui ?? DEFAULT_UI
     return {
-      doc,
+      doc: normalizeDoc(doc),
       settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
-      ui: { ...DEFAULT_UI, ...(parsed.ui ?? {}) },
+      ui: {
+        ...DEFAULT_UI,
+        ...savedUi,
+        arrowStyle: { ...DEFAULT_UI.arrowStyle, ...(savedUi.arrowStyle ?? {}) },
+      },
     }
   } catch {
     return null

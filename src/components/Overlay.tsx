@@ -1,7 +1,17 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { ArrowMode, Doc, Draft, Settings, Viewport } from '../types'
 import type { Guide } from '../lib/geometry'
-import { arrowHeadPath, arrowPath, dimensionChips, elementBounds, formatDims, formatLength } from '../lib/geometry'
+import {
+  arrowHeadPath,
+  arrowLengthChips,
+  arrowPath,
+  arrowStartHeadPath,
+  dimensionChips,
+  elementBounds,
+  formatDims,
+  formatLength,
+  hasArrowSpan,
+} from '../lib/geometry'
 import { brushPath } from '../lib/brush'
 import { PIN_RADIUS } from '../lib/geometry'
 
@@ -25,18 +35,37 @@ interface OverlayProps {
   viewport: Viewport
   draft: Draft | null
   guides: Guide[]
+  snapPoint: { x: number; y: number } | null
   onResizeStart: (event: ReactPointerEvent, handle: HandleId) => void
+  onArrowPointDown: (event: ReactPointerEvent, id: string, index: number) => void
+  onArrowPointInsert: (event: ReactPointerEvent, id: string, index: number) => void
 }
 
-export function Overlay({ doc, settings, selection, viewport, draft, guides, onResizeStart }: OverlayProps) {
+export function Overlay({
+  doc,
+  settings,
+  selection,
+  viewport,
+  draft,
+  guides,
+  snapPoint,
+  onResizeStart,
+  onArrowPointDown,
+  onArrowPointInsert,
+}: OverlayProps) {
   const { zoom, pan } = viewport
   const sx = (x: number) => x * zoom + pan.x
   const sy = (y: number) => y * zoom + pan.y
   const selectedShape =
     selection.length === 1 ? doc.shapes.find((s) => s.id === selection[0]) : undefined
+  const selectedArrow =
+    selection.length === 1 ? doc.arrows.find((a) => a.id === selection[0]) : undefined
 
   const chips = settings.showDims && zoom >= 0.45 ? dimensionChips(doc.shapes, settings) : []
+  const lengthChips =
+    settings.showArrowLength && zoom >= 0.45 ? arrowLengthChips(doc.arrows, settings) : []
   const selectionBounds = selection
+    .filter((id) => !doc.arrows.some((a) => a.id === id))
     .map((id) => elementBounds(doc, id))
     .filter((b): b is NonNullable<typeof b> => Boolean(b))
 
@@ -110,16 +139,29 @@ export function Overlay({ doc, settings, selection, viewport, draft, guides, onR
           </g>
         ) : null}
 
-        {draftArrow ? (
+        {draftArrow && hasArrowSpan(draftArrow.points) ? (
           <g>
             <path
               d={arrowPath(draftArrow.points, draftArrow.mode as ArrowMode)}
               fill="none"
               stroke="var(--accent-primary)"
-              strokeWidth={2.5}
+              strokeWidth={draftArrow.width ?? 2.5}
               strokeDasharray="7 5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             />
-            <path d={arrowHeadPath(draftArrow.points, draftArrow.mode as ArrowMode, 12)} fill="var(--accent-primary)" opacity={0.7} />
+            <path
+              d={arrowHeadPath(draftArrow.points, draftArrow.mode as ArrowMode, Math.min(draftArrow.head ?? 12, 16))}
+              fill="var(--accent-primary)"
+              opacity={0.7}
+            />
+            {draftArrow.double ? (
+              <path
+                d={arrowStartHeadPath(draftArrow.points, draftArrow.mode as ArrowMode, Math.min(draftArrow.head ?? 12, 16))}
+                fill="var(--accent-primary)"
+                opacity={0.7}
+              />
+            ) : null}
           </g>
         ) : null}
 
@@ -159,6 +201,68 @@ export function Overlay({ doc, settings, selection, viewport, draft, guides, onR
           />
         ))}
 
+        {selectedArrow ? (
+          <g>
+            {selectedArrow.points.map((p, i) => {
+              const endpoint = i === 0 || i === selectedArrow.points.length - 1
+              const size = endpoint ? 10 : 8
+              return (
+                <rect
+                  key={`arrow-point-${i}`}
+                  x={sx(p.x) - size / 2}
+                  y={sy(p.y) - size / 2}
+                  width={size}
+                  height={size}
+                  rx={1.5}
+                  fill="var(--surface-ui)"
+                  stroke="var(--accent-primary)"
+                  strokeWidth={1.7}
+                  style={{ pointerEvents: 'auto', cursor: 'grab' }}
+                  onPointerDown={(e) => onArrowPointDown(e, selectedArrow.id, i)}
+                >
+                  <title>{endpoint ? 'Drag route end' : 'Drag waypoint · Alt-click to remove'}</title>
+                </rect>
+              )
+            })}
+            {selectedArrow.points.slice(0, -1).map((p, i) => {
+              const next = selectedArrow.points[i + 1]
+              const dx = next.x - p.x
+              const dy = next.y - p.y
+              const orthoCorner =
+                selectedArrow.mode === 'ortho' && Math.abs(dx) > 0.5 && Math.abs(dy) > 0.5
+                  ? Math.abs(dx) >= Math.abs(dy)
+                    ? { x: next.x, y: p.y }
+                    : { x: p.x, y: next.y }
+                  : null
+              const insert = orthoCorner ?? { x: (p.x + next.x) / 2, y: (p.y + next.y) / 2 }
+              return (
+                <circle
+                  key={`arrow-insert-${i}`}
+                  cx={sx(insert.x)}
+                  cy={sy(insert.y)}
+                  r={4.5}
+                  fill="var(--surface-ui)"
+                  stroke="var(--accent-primary)"
+                  strokeWidth={1.3}
+                  strokeDasharray="2 2"
+                  opacity={0.85}
+                  style={{ pointerEvents: 'auto', cursor: 'copy' }}
+                  onPointerDown={(e) => onArrowPointInsert(e, selectedArrow.id, i)}
+                >
+                  <title>Insert waypoint</title>
+                </circle>
+              )
+            })}
+          </g>
+        ) : null}
+
+        {snapPoint ? (
+          <g pointerEvents="none">
+            <circle cx={sx(snapPoint.x)} cy={sy(snapPoint.y)} r={11} fill="none" stroke="var(--accent-primary)" strokeWidth={2} />
+            <circle cx={sx(snapPoint.x)} cy={sy(snapPoint.y)} r={3.2} fill="var(--accent-primary)" />
+          </g>
+        ) : null}
+
         {draftShape ? (
           <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`} opacity={0.55}>
             <circle cx={draftShape.rect.x} cy={draftShape.rect.y} r={PIN_RADIUS * 0.28} fill="none" stroke="var(--accent-primary)" strokeWidth={1.5} />
@@ -176,6 +280,20 @@ export function Overlay({ doc, settings, selection, viewport, draft, guides, onR
                 ? { left: sx(chip.x), top: sy(chip.y), transform: 'translate(-50%, -100%)' }
                 : { left: sx(chip.x), top: sy(chip.y), transform: 'translate(-100%, -50%)' }
             }
+          >
+            {chip.text}
+          </div>
+        ))}
+
+        {lengthChips.map((chip) => (
+          <div
+            key={chip.key}
+            className="absolute whitespace-nowrap rounded-full bg-[var(--accent-primary)] px-[6px] py-[1px] text-[9.5px] font-semibold tracking-[0.05em] text-[var(--accent-contrast)] shadow-[0_2px_6px_rgb(0_0_0_/_0.14)]"
+            style={{
+              left: sx(chip.x),
+              top: sy(chip.y),
+              transform: 'translate(-50%, -50%)',
+            }}
           >
             {chip.text}
           </div>

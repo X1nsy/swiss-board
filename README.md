@@ -28,7 +28,9 @@ npm run preview    # serve the production build
 - **Smart guides** — dashed alignment lines appear when edges or centres line up with
   other shapes while moving.
 - **Units** — pixels, feet or metres, with a configurable `px per foot` ratio (default 10).
-- **Arrows** — drag a curved or 90° route, or click point-by-point and press Enter to finish.
+- **Arrows** — curved, 90° or straight routes, drawn by drag or click-to-place. Dash,
+  thickness, head size, double heads, reverse, endpoint snapping to rooms and pins,
+  draggable waypoints and optional measured lengths.
 - **Calligraphy brush** — chisel nib with size, nib angle (0–180°) and theme-aware ink
   swatches plus a custom colour picker.
 - **Position pins** — auto-numbered badges; double-click to edit number and role.
@@ -36,9 +38,11 @@ npm run preview    # serve the production build
 - **History** — Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z (or Ctrl + Y).
 - **Six themes** — Minimal Swiss, Dark Mode, Blueprint, Cyberpunk, Vellum Draft, Sage
   Botanical. Everything — canvas, grid, strokes, arrows, toolbars — switches instantly.
-- **Floating-to-docked toolbar** — drag the `+` button; drop it within 60 px of either edge
-  and it springs into a vertical Photoshop-style rail. Drag the grip to undock.
-- **Export** — auto-cropped PNG (2×) or PDF with the active theme, grid and dimension chips.
+- **Floating-to-docked toolbar** — click the `+` to dock the rail at the nearest edge, or
+  drag it; drop within 60 px of either edge to dock. The grip or `×` minimizes it back to a
+  FAB at the rail's current position. Presets live in their own rail button.
+- **Export** — auto-cropped PNG (2×) or PDF with the active theme, grid, dimensions, arrow
+  labels and measured route lengths.
 - **Local-first** — the board and preferences persist in `localStorage`.
 
 ## Keyboard

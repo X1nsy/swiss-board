@@ -6,6 +6,7 @@ import { TopBar } from './components/TopBar'
 import { ZoomPill } from './components/ZoomPill'
 import { BrushBar } from './components/BrushBar'
 import { ArrowBar } from './components/ArrowBar'
+import { BoardBoundary } from './components/BoardBoundary'
 import { SettingsModal } from './components/SettingsModal'
 import { useBoard } from './store'
 import { applyTheme } from './theme'
@@ -89,8 +90,9 @@ export default function App() {
   )
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="relative h-dvh w-screen overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <BoardBoundary>
+      <MotionConfig reducedMotion="user">
+        <div className="relative h-dvh w-screen overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         <Canvas sceneRef={sceneRef} />
         <TopBar onOpenSettings={() => setSettingsOpen(true)} />
         <ZoomPill onReset={resetView} onExport={handleExport} exporting={exporting} />
@@ -114,7 +116,8 @@ export default function App() {
             </motion.div>
           ) : null}
         </AnimatePresence>
-      </div>
-    </MotionConfig>
+        </div>
+      </MotionConfig>
+    </BoardBoundary>
   )
 }

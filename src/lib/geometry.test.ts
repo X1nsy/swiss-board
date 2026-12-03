@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import {
   alignSnap,
+  arrowEndAngle,
+  arrowHeadPath,
+  arrowLength,
+  arrowMidpoint,
+  arrowPath,
+  arrowStartAngle,
+  arrowStartHeadPath,
   contentBounds,
   dimensionChips,
   formatDims,
   orthoPoints,
   rectFromPoints,
   roundedPolyline,
+  snapPointToBoard,
   snapValue,
 } from './geometry'
 import { brushPath, thinPoints } from './brush'
@@ -19,6 +27,7 @@ const settings: Settings = {
   pxPerFoot: 10,
   snap: true,
   showDims: true,
+  showArrowLength: false,
 }
 
 const doc: Doc = {
@@ -103,6 +112,105 @@ describe('geometry', () => {
     expect(bounds).not.toBeNull()
     expect(bounds?.x).toBeLessThanOrEqual(0)
     expect(bounds?.w).toBeGreaterThanOrEqual(480)
+  })
+})
+
+describe('arrow routing', () => {
+  it('survives a zero-length ortho draft instead of throwing', () => {
+    const point = { x: 40, y: 40 }
+    expect(() => arrowEndAngle([point, point], 'ortho')).not.toThrow()
+    expect(arrowEndAngle([point, point], 'ortho')).toBe(0)
+    expect(arrowHeadPath([point, point], 'ortho')).toBe('')
+    expect(arrowPath([point, point], 'ortho')).toBe('')
+  })
+
+  it('uses one clean elbow per segment, horizontal-first when dx dominates', () => {
+    expect(
+      orthoPoints([
+        { x: 0, y: 0 },
+        { x: 100, y: 60 },
+      ]),
+    ).toEqual([
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 100, y: 60 },
+    ])
+    expect(
+      orthoPoints([
+        { x: 0, y: 0 },
+        { x: 60, y: 100 },
+      ]),
+    ).toEqual([
+      { x: 0, y: 0 },
+      { x: 0, y: 100 },
+      { x: 60, y: 100 },
+    ])
+  })
+
+  it('draws straight routes as a plain polyline', () => {
+    const d = arrowPath(
+      [
+        { x: 0, y: 0 },
+        { x: 50, y: 50 },
+        { x: 100, y: 0 },
+      ],
+      'straight',
+    )
+    expect(d).toBe('M 0 0 L 50 50 L 100 0')
+    expect(d).not.toContain('C')
+  })
+
+  it('measures a curve as longer than the straight chord', () => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 100, y: 100 },
+    ]
+    expect(arrowLength(points, 'straight')).toBeCloseTo(Math.SQRT2 * 100)
+    expect(arrowLength(points, 'curved')).toBeGreaterThan(Math.SQRT2 * 100)
+  })
+
+  it('anchors labels at the route midpoint', () => {
+    const midpoint = arrowMidpoint(
+      [
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+      ],
+      'straight',
+    )
+    expect(midpoint.x).toBeCloseTo(50)
+    expect(midpoint.y).toBeCloseTo(0)
+  })
+
+  it('points a double head away from the route', () => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+    ]
+    expect(arrowStartAngle(points, 'straight')).toBeCloseTo(Math.PI)
+    expect(arrowStartHeadPath(points, 'straight')).not.toBe('')
+  })
+})
+
+describe('arrow snapping', () => {
+  it('snaps to the nearest rectangle edge', () => {
+    const result = snapPointToBoard({ x: 490, y: 100 }, doc, 20)
+    expect(result.target?.id).toBe('a')
+    expect(result.point.x).toBeCloseTo(480)
+    expect(result.point.y).toBeCloseTo(100)
+  })
+
+  it('snaps to a circle rim', () => {
+    const result = snapPointToBoard({ x: 228, y: 181 }, doc, 20)
+    expect(result.target?.id).toBe('b')
+    expect(result.point.x).toBeCloseTo(228)
+    expect(result.point.y).toBeCloseTo(200)
+  })
+
+  it('leaves a distant point alone', () => {
+    const point = { x: 900, y: 700 }
+    const result = snapPointToBoard(point, doc, 12)
+    expect(result.target).toBeNull()
+    expect(result.point).toEqual(point)
   })
 })
 

@@ -7,10 +7,10 @@ import {
   DoorOpen,
   Eraser,
   GripVertical,
+  LayoutGrid,
   MapPin,
   Minus,
   MousePointer2,
-  Plus,
   SeparatorHorizontal,
   Spline,
   Square,
@@ -41,6 +41,22 @@ const RAIL_TOOLS: { id: Tool | 'shapes'; label: string; shortcut: string; icon: 
 
 const shapeIcon = (tool: Tool) => SHAPE_TOOLS.find((s) => s.id === tool)?.icon ?? Square
 
+/** Approximate half of the docked rail, used to keep it on screen. */
+const RAIL_HALF = 232
+const FAB_SIZE = 56
+const EDGE_MAGNET = 60
+
+type Drag = {
+  kind: 'fab' | 'grip'
+  startX: number
+  startY: number
+  originX: number
+  originY: number
+  x: number
+  y: number
+  moved: boolean
+}
+
 export function Dock() {
   const dock = useBoard((s) => s.ui.dock)
   const tool = useBoard((s) => s.tool)
@@ -51,39 +67,36 @@ export function Dock() {
     if (stored) return stored
     return { x: 22, y: Math.max(80, window.innerHeight - 100) }
   })
+  const [anchorY, setAnchorY] = useState(() => {
+    const stored = useBoard.getState().ui.dockPos
+    const base = stored ? stored.y + FAB_SIZE / 2 : window.innerHeight / 2
+    return clamp(base, RAIL_HALF + 10, Math.max(RAIL_HALF + 10, window.innerHeight - RAIL_HALF - 10))
+  })
   const [open, setOpen] = useState(false)
   const [shapeMenu, setShapeMenu] = useState(false)
   const [snapSide, setSnapSide] = useState<'left' | 'right' | null>(null)
+  const [dragging, setDragging] = useState(false)
 
-  const posRef = useRef(pos)
-  useEffect(() => {
-    posRef.current = pos
-  }, [pos])
-  const dragRef = useRef<{
-    startX: number
-    startY: number
-    originX: number
-    originY: number
-    x: number
-    y: number
-    moved: boolean
-  } | null>(null)
+  const dragRef = useRef<Drag | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const cascade = useRef(0)
 
-  /* keep the floating button inside the viewport when the window changes */
+  /* keep the floating button and the rail inside the viewport on resize */
   useEffect(() => {
     const onResize = () => {
       setPos((p) => ({
-        x: clamp(p.x, 8, Math.max(8, window.innerWidth - 72)),
-        y: clamp(p.y, 8, Math.max(8, window.innerHeight - 72)),
+        x: clamp(p.x, 8, Math.max(8, window.innerWidth - FAB_SIZE - 8)),
+        y: clamp(p.y, 8, Math.max(8, window.innerHeight - FAB_SIZE - 8)),
       }))
+      setAnchorY((y) =>
+        clamp(y, RAIL_HALF + 10, Math.max(RAIL_HALF + 10, window.innerHeight - RAIL_HALF - 10)),
+      )
     }
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])
 
-  /* close menus on an outside click */
+  /* close popovers on an outside click */
   useEffect(() => {
     if (!open && !shapeMenu) return
     const onDown = (event: PointerEvent) => {
@@ -96,33 +109,72 @@ export function Dock() {
     return () => window.removeEventListener('pointerdown', onDown)
   }, [open, shapeMenu])
 
-  const startUndock = useCallback(
-    (event: ReactPointerEvent) => {
-      event.preventDefault()
-      event.stopPropagation()
-      const side = useBoard.getState().ui.dock
-      const startPos = {
-        x: side === 'left' ? 18 : window.innerWidth - 82,
-        y: clamp(event.clientY - 28, 8, Math.max(8, window.innerHeight - 72)),
-      }
-      setUi({ dock: null, dockPos: startPos })
-      setPos(startPos)
+  const dockAt = useCallback(
+    (x: number, y: number) => {
+      const side: 'left' | 'right' = x + FAB_SIZE / 2 < window.innerWidth / 2 ? 'left' : 'right'
+      const nextAnchor = clamp(
+        y + FAB_SIZE / 2,
+        RAIL_HALF + 10,
+        Math.max(RAIL_HALF + 10, window.innerHeight - RAIL_HALF - 10),
+      )
+      setAnchorY(nextAnchor)
+      setUi({ dock: side, dockPos: { x, y } })
       setOpen(false)
       setShapeMenu(false)
-      dragRef.current = {
-        startX: event.clientX,
-        startY: event.clientY,
-        originX: startPos.x,
-        originY: startPos.y,
-        x: startPos.x,
-        y: startPos.y,
-        moved: true,
-      }
     },
     [setUi],
   )
 
-  /* one set of window listeners drives both dragging and docking */
+  const minimize = useCallback(() => {
+    const side = useBoard.getState().ui.dock
+    const next = {
+      x: side === 'left' ? 16 : window.innerWidth - FAB_SIZE - 16,
+      y: clamp(anchorY - FAB_SIZE / 2, 8, Math.max(8, window.innerHeight - FAB_SIZE - 8)),
+    }
+    setPos(next)
+    setUi({ dock: null, dockPos: next })
+    setOpen(false)
+    setShapeMenu(false)
+  }, [anchorY, setUi])
+
+  const startFabDrag = (event: ReactPointerEvent) => {
+    event.preventDefault()
+    event.stopPropagation()
+    dragRef.current = {
+      kind: 'fab',
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: pos.x,
+      originY: pos.y,
+      x: pos.x,
+      y: pos.y,
+      moved: false,
+    }
+    setOpen(false)
+    setShapeMenu(false)
+  }
+
+  const startGripDrag = (event: ReactPointerEvent) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const side = useBoard.getState().ui.dock
+    const origin = {
+      x: side === 'left' ? 16 : window.innerWidth - FAB_SIZE - 16,
+      y: clamp(anchorY - FAB_SIZE / 2, 8, Math.max(8, window.innerHeight - FAB_SIZE - 8)),
+    }
+    dragRef.current = {
+      kind: 'grip',
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: origin.x,
+      originY: origin.y,
+      x: origin.x,
+      y: origin.y,
+      moved: false,
+    }
+  }
+
+  /* one set of window listeners drives the FAB and the rail grip */
   useEffect(() => {
     const onMove = (event: PointerEvent) => {
       const drag = dragRef.current
@@ -131,13 +183,26 @@ export function Dock() {
       const dy = event.clientY - drag.startY
       if (!drag.moved && Math.hypot(dx, dy) > 4) drag.moved = true
       if (!drag.moved) return
-      const x = clamp(drag.originX + dx, 8, Math.max(8, window.innerWidth - 72))
-      const y = clamp(drag.originY + dy, 8, Math.max(8, window.innerHeight - 72))
+
+      if (drag.kind === 'grip' && useBoard.getState().ui.dock) {
+        setUi({ dock: null })
+        setPos({ x: drag.originX, y: drag.originY })
+        setDragging(true)
+      } else if (!dragging) {
+        setDragging(true)
+      }
+
+      const x = clamp(drag.originX + dx, 8, Math.max(8, window.innerWidth - FAB_SIZE - 8))
+      const y = clamp(drag.originY + dy, 8, Math.max(8, window.innerHeight - FAB_SIZE - 8))
       drag.x = x
       drag.y = y
       setPos({ x, y })
       setSnapSide(
-        x < 56 ? 'left' : window.innerWidth - (x + 64) < 56 ? 'right' : null,
+        x < EDGE_MAGNET
+          ? 'left'
+          : window.innerWidth - (x + FAB_SIZE) < EDGE_MAGNET
+            ? 'right'
+            : null,
       )
     }
 
@@ -145,19 +210,18 @@ export function Dock() {
       const drag = dragRef.current
       dragRef.current = null
       setSnapSide(null)
+      setDragging(false)
       if (!drag) return
       if (!drag.moved) {
-        setOpen((v) => !v)
+        if (drag.kind === 'fab') dockAt(drag.originX, drag.originY)
         return
       }
-      const nearLeft = drag.x < 56
-      const nearRight = window.innerWidth - (drag.x + 64) < 56
-      if (nearLeft) {
-        setUi({ dock: 'left' })
+      if (drag.x < EDGE_MAGNET) {
+        setUi({ dock: 'left', dockPos: { x: drag.x, y: drag.y } })
         return
       }
-      if (nearRight) {
-        setUi({ dock: 'right' })
+      if (window.innerWidth - (drag.x + FAB_SIZE) < EDGE_MAGNET) {
+        setUi({ dock: 'right', dockPos: { x: drag.x, y: drag.y } })
         return
       }
       setUi({ dock: null, dockPos: { x: drag.x, y: drag.y } })
@@ -171,28 +235,7 @@ export function Dock() {
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
     }
-  }, [setUi])
-
-  const onFabPointerDown = (event: ReactPointerEvent) => {
-    event.preventDefault()
-    if (useBoard.getState().ui.dock) return
-    dragRef.current = {
-      startX: event.clientX,
-      startY: event.clientY,
-      originX: pos.x,
-      originY: pos.y,
-      x: pos.x,
-      y: pos.y,
-      moved: false,
-    }
-    setOpen(false)
-    setShapeMenu(false)
-  }
-
-  const undock = () => {
-    const current = posRef.current
-    setUi({ dock: null, dockPos: current })
-  }
+  }, [dragging, dockAt, setUi])
 
   const insertPreset = (
     kind: 'rect' | 'circle' | 'door' | 'wall' | 'text' | 'pin',
@@ -274,14 +317,14 @@ export function Dock() {
     </div>
   )
 
-  const renderQuickAdd = () => (
+  const renderPresets = () => (
     <div className="w-[224px] rounded-[16px] border-2 border-[var(--surface-border)] bg-[var(--surface-ui)] p-2 shadow-[var(--ui-shadow-lg)]">
       <div className="flex items-center justify-between px-1 pb-1.5 pt-1">
-        <span className="swiss-kicker">Quick add</span>
+        <span className="swiss-kicker">Presets</span>
         <button
           className="grid h-6 w-6 place-items-center rounded-full hover:bg-[var(--surface-ui-2)]"
           onClick={() => setOpen(false)}
-          aria-label="Close quick add"
+          aria-label="Close presets"
         >
           <X size={13} />
         </button>
@@ -314,160 +357,171 @@ export function Dock() {
   const ShapesIcon = shapeIcon(tool)
   const shapeActive = SHAPE_TOOLS.some((s) => s.id === tool)
 
-  if (!dock) {
-    return (
-      <div ref={rootRef}>
-        {snapSide ? (
-          <div
-            className="pointer-events-none fixed inset-y-6 z-30 w-[3px] rounded-full bg-[var(--accent-primary)] transition-opacity"
-            style={{ left: snapSide === 'left' ? 8 : undefined, right: snapSide === 'right' ? 8 : undefined }}
-          />
-        ) : null}
-
-        <motion.div layoutId="dock-surface" className="fixed z-40" style={{ left: pos.x, top: pos.y }}>
-          <motion.button
-            type="button"
-            aria-label="Quick add — drag to the edge to dock tools"
-            onPointerDown={onFabPointerDown}
-            className="grid h-14 w-14 cursor-grab place-items-center rounded-[18px] border-2 border-[var(--surface-border)] bg-[var(--surface-ui)] shadow-[var(--ui-shadow-lg)] active:cursor-grabbing"
-            whileTap={{ scale: 0.94 }}
-            animate={{ rotate: open ? 45 : 0 }}
-            transition={{ type: 'spring', stiffness: 520, damping: 30 }}
-          >
-            <Plus size={26} strokeWidth={2.4} className="text-[var(--accent-primary)]" />
-          </motion.button>
-        </motion.div>
-
-        <AnimatePresence>
-          {open ? (
-            <motion.div
-              initial={{ opacity: 0, y: 10, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.97 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-              className="fixed z-40"
-              style={{ left: clamp(pos.x - 76, 10, Math.max(10, window.innerWidth - 236)), top: Math.max(10, pos.y - 214) }}
-            >
-              {renderQuickAdd()}
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-      </div>
-    )
-  }
-
   return (
     <div ref={rootRef}>
-      <div
-        className="pointer-events-none fixed inset-y-0 z-40 flex items-center"
-        style={{ left: dock === 'left' ? 14 : undefined, right: dock === 'right' ? 14 : undefined }}
-      >
-        <motion.div
-          layoutId="dock-surface"
-          initial={{ opacity: 0, scale: 0.94 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-          className="rail pointer-events-auto relative flex flex-col items-center gap-0.5"
-        >
-          <button
-            type="button"
-            aria-label="Drag to undock the toolbar"
-            title="Drag to undock"
-            onPointerDown={startUndock}
-            onDoubleClick={undock}
-            className="grid h-7 w-full cursor-grab place-items-center rounded-[8px] text-[var(--text-muted)] hover:bg-[var(--surface-ui-2)] active:cursor-grabbing"
+      {snapSide ? (
+        <div
+          className="pointer-events-none fixed inset-y-6 z-30 w-[3px] rounded-full bg-[var(--accent-primary)] transition-opacity"
+          style={{ left: snapSide === 'left' ? 8 : undefined, right: snapSide === 'right' ? 8 : undefined }}
+        />
+      ) : null}
+
+      <AnimatePresence initial={false}>
+        {dock ? (
+          <motion.div
+            key="rail"
+            className="fixed z-40"
+            style={{
+              top: anchorY,
+              left: dock === 'left' ? 14 : undefined,
+              right: dock === 'right' ? 14 : undefined,
+              translate: '0 -50%',
+              transformOrigin: dock === 'left' ? 'left center' : 'right center',
+            }}
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1, transition: { type: 'spring', stiffness: 480, damping: 34 } }}
+            exit={{ opacity: 0, scale: 0.88, transition: { type: 'tween', duration: 0.1, ease: 'easeIn' } }}
           >
-            <GripVertical size={16} strokeWidth={1.8} />
-          </button>
-
-          <div className="my-1 h-px w-8 bg-[color-mix(in_srgb,var(--surface-border)_22%,transparent)]" />
-
-          <button
-            type="button"
-            className="rail-btn"
-            title="Quick add"
-            aria-label="Quick add"
-            onClick={() => setOpen((v) => !v)}
-            data-active={open}
-          >
-            <Plus size={22} strokeWidth={2.3} className="text-[var(--accent-primary)]" />
-          </button>
-
-          {RAIL_TOOLS.map((item) => {
-            const Icon = item.id === 'shapes' ? ShapesIcon : item.icon
-            const active =
-              item.id === 'shapes' ? shapeActive : tool === item.id
-            return (
+            <div className="rail pointer-events-auto relative flex flex-col items-center gap-0.5">
               <button
-                key={item.id}
+                type="button"
+                aria-label="Drag to undock the toolbar"
+                title="Drag to undock · double-click to minimize"
+                onPointerDown={startGripDrag}
+                onDoubleClick={minimize}
+                className="grid h-7 w-full cursor-grab place-items-center rounded-[8px] text-[var(--text-muted)] hover:bg-[var(--surface-ui-2)] active:cursor-grabbing"
+              >
+                <GripVertical size={16} strokeWidth={1.8} />
+              </button>
+
+              <div className="my-1 h-px w-8 bg-[color-mix(in_srgb,var(--surface-border)_22%,transparent)]" />
+
+              <button
                 type="button"
                 className="rail-btn"
-                title={`${item.label} (${item.shortcut})`}
-                aria-label={item.label}
-                aria-pressed={active}
-                data-active={active}
+                title="Presets — add a room, table, door, wall, label or pin"
+                aria-label="Presets"
                 onClick={() => {
-                  if (item.id === 'shapes') {
-                    setShapeMenu((v) => !v)
-                    setOpen(false)
-                  } else {
-                    useBoard.getState().setTool(item.id)
-                    setShapeMenu(false)
-                    setOpen(false)
-                  }
+                  setOpen((v) => !v)
+                  setShapeMenu(false)
                 }}
+                data-active={open}
               >
-                <Icon size={19} strokeWidth={1.9} />
+                <LayoutGrid size={20} strokeWidth={1.9} />
               </button>
-            )
-          })}
 
-          <div className="my-1 h-px w-8 bg-[color-mix(in_srgb,var(--surface-border)_22%,transparent)]" />
+              {RAIL_TOOLS.map((item) => {
+                const Icon = item.id === 'shapes' ? ShapesIcon : item.icon
+                const active = item.id === 'shapes' ? shapeActive : tool === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="rail-btn"
+                    title={`${item.label} (${item.shortcut})`}
+                    aria-label={item.label}
+                    aria-pressed={active}
+                    data-active={active}
+                    onClick={() => {
+                      if (item.id === 'shapes') {
+                        setShapeMenu((v) => !v)
+                        setOpen(false)
+                      } else {
+                        useBoard.getState().setTool(item.id)
+                        setShapeMenu(false)
+                        setOpen(false)
+                      }
+                    }}
+                  >
+                    <Icon size={19} strokeWidth={1.9} />
+                  </button>
+                )
+              })}
 
-          <button
-            type="button"
-            className="rail-btn"
-            title="Undock toolbar"
-            aria-label="Undock toolbar"
-            onClick={undock}
-          >
-            <X size={17} strokeWidth={1.9} />
-          </button>
+              <div className="my-1 h-px w-8 bg-[color-mix(in_srgb,var(--surface-border)_22%,transparent)]" />
 
-          <AnimatePresence>
-            {shapeMenu ? (
-              <motion.div
-                initial={{ opacity: 0, x: dock === 'left' ? -8 : 8, scale: 0.97 }}
-                animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={{ opacity: 0, x: dock === 'left' ? -6 : 6, scale: 0.98 }}
-                transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                className="absolute top-[74px]"
-                style={dock === 'left' ? { left: '100%', marginLeft: 12 } : { right: '100%', marginRight: 12 }}
+              <button
+                type="button"
+                className="rail-btn"
+                title="Minimize toolbar"
+                aria-label="Minimize toolbar"
+                onClick={minimize}
               >
-                {renderShapeMenu()}
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-        </motion.div>
-      </div>
+                <X size={17} strokeWidth={1.9} />
+              </button>
 
-      <AnimatePresence>
-        {open ? (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-            className="fixed z-40"
-            style={
-              dock === 'left'
-                ? { left: 92, top: '50%', y: '-50%' }
-                : { right: 92, top: '50%', y: '-50%' }
-            }
-          >
-            {renderQuickAdd()}
+              <AnimatePresence>
+                {shapeMenu ? (
+                  <motion.div
+                    initial={{ opacity: 0, x: dock === 'left' ? -8 : 8, scale: 0.97 }}
+                    animate={{ opacity: 1, x: 0, scale: 1 }}
+                    exit={{ opacity: 0, x: dock === 'left' ? -6 : 6, scale: 0.98 }}
+                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                    className="absolute top-[74px]"
+                    style={dock === 'left' ? { left: '100%', marginLeft: 12 } : { right: '100%', marginRight: 12 }}
+                  >
+                    {renderShapeMenu()}
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+
+              <AnimatePresence>
+                {open ? (
+                  <motion.div
+                    initial={{ opacity: 0, x: dock === 'left' ? -8 : 8, scale: 0.97 }}
+                    animate={{ opacity: 1, x: 0, scale: 1 }}
+                    exit={{ opacity: 0, x: dock === 'left' ? -6 : 6, scale: 0.98 }}
+                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                    className="absolute top-[66px]"
+                    style={dock === 'left' ? { left: '100%', marginLeft: 12 } : { right: '100%', marginRight: 12 }}
+                  >
+                    {renderPresets()}
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </div>
           </motion.div>
-        ) : null}
+        ) : (
+          <motion.div
+            key="fab"
+            className="fixed left-0 top-0 z-40"
+            initial={{ opacity: 0, scale: 0.82, x: pos.x, y: pos.y }}
+            animate={{
+              opacity: 1,
+              scale: 1,
+              x: pos.x,
+              y: pos.y,
+              transition: dragging
+                ? { duration: 0 }
+                : { type: 'spring', stiffness: 540, damping: 34, mass: 0.7 },
+            }}
+            exit={{ opacity: 0, scale: 0.82, transition: { type: 'tween', duration: 0.1, ease: 'easeIn' } }}
+          >
+            <motion.button
+              type="button"
+              aria-label="Open tools — drag to the edge to dock"
+              title="Open tools · drag to the edge to dock"
+              onPointerDown={startFabDrag}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  dockAt(pos.x, pos.y)
+                }
+              }}
+              className="grid h-14 w-14 cursor-grab place-items-center rounded-[18px] border-2 border-[var(--surface-border)] bg-[var(--surface-ui)] shadow-[var(--ui-shadow-lg)] active:cursor-grabbing"
+              whileTap={{ scale: 0.94 }}
+            >
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M12 4.5v15M4.5 12h15"
+                  stroke="var(--accent-primary)"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </motion.button>
+          </motion.div>
+        )}
       </AnimatePresence>
     </div>
   )

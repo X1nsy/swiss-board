@@ -1,5 +1,5 @@
 import type { Doc, Settings, Viewport } from '../types'
-import { contentBounds, dimensionChips, GRID } from './geometry'
+import { contentBounds, dimensionChips, arrowLengthChips, GRID } from './geometry'
 import { themeById } from '../theme'
 
 const XMLNS = 'http://www.w3.org/2000/svg'
@@ -148,6 +148,37 @@ export async function exportBoard(options: ExportOptions) {
       text.setAttribute('font-weight', '500')
       text.setAttribute('letter-spacing', '0.03em')
       text.setAttribute('fill', theme.muted)
+      text.textContent = chip.text
+      group.appendChild(text)
+    }
+    clone.appendChild(group)
+  }
+
+  if (settings.showArrowLength) {
+    const group = el('g')
+    group.setAttribute('font-family', '"Helvetica Neue", Helvetica, Arial, sans-serif')
+    for (const chip of arrowLengthChips(doc.arrows, settings)) {
+      const width = estimateChipWidth(chip.text)
+      const rectX = chip.x - width / 2
+      const rectY = chip.y - 9
+
+      const rect = el('rect')
+      rect.setAttribute('x', `${rectX}`)
+      rect.setAttribute('y', `${rectY}`)
+      rect.setAttribute('width', `${width}`)
+      rect.setAttribute('height', '18')
+      rect.setAttribute('rx', '9')
+      rect.setAttribute('fill', theme.accent)
+      group.appendChild(rect)
+
+      const text = el('text')
+      text.setAttribute('x', `${chip.x}`)
+      text.setAttribute('y', `${rectY + 12.5}`)
+      text.setAttribute('text-anchor', 'middle')
+      text.setAttribute('font-size', '10')
+      text.setAttribute('font-weight', '600')
+      text.setAttribute('letter-spacing', '0.04em')
+      text.setAttribute('fill', theme.accentContrast)
       text.textContent = chip.text
       group.appendChild(text)
     }

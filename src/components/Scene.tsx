@@ -1,6 +1,6 @@
 import type { PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react'
 import type { Arrow, Doc, Label, Pin, Point, Shape, Stroke, Tool } from '../types'
-import { PIN_RADIUS, arrowHeadPath, arrowPath, shapeLabelSize } from '../lib/geometry'
+import { PIN_RADIUS, arrowHeadPath, arrowMidpoint, arrowPath, arrowStartHeadPath, shapeLabelSize } from '../lib/geometry'
 import { brushPath } from '../lib/brush'
 
 interface SceneProps {
@@ -109,21 +109,67 @@ function ShapeNode({
 function ArrowNode({
   arrow,
   onPointerDown,
+  onDoubleClick,
 }: {
   arrow: Arrow
   onPointerDown: (event: ReactPointerEvent) => void
+  onDoubleClick: () => void
 }) {
+  const width = arrow.width ?? 3
+  const head = arrow.head ?? 18
+  const label = arrow.label?.trim()
+  const anchor = label ? arrowMidpoint(arrow.points, arrow.mode) : null
+
   return (
-    <g data-id={arrow.id} data-kind="arrow" onPointerDown={onPointerDown} style={{ cursor: 'inherit' }}>
+    <g
+      data-id={arrow.id}
+      data-kind="arrow"
+      onPointerDown={onPointerDown}
+      onDoubleClick={(e) => {
+        e.stopPropagation()
+        onDoubleClick()
+      }}
+      style={{ cursor: 'inherit' }}
+    >
+      <path
+        d={arrowPath(arrow.points, arrow.mode)}
+        fill="none"
+        stroke="transparent"
+        strokeWidth={Math.max(18, width + 14)}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
       <path
         d={arrowPath(arrow.points, arrow.mode)}
         fill="none"
         stroke="var(--accent-primary)"
-        strokeWidth={3}
+        strokeWidth={width}
         strokeLinecap="round"
         strokeLinejoin="round"
+        strokeDasharray={arrow.dashed ? `${width * 3.4} ${width * 2.4}` : undefined}
       />
-      <path d={arrowHeadPath(arrow.points, arrow.mode)} fill="var(--accent-primary)" />
+      <path d={arrowHeadPath(arrow.points, arrow.mode, head)} fill="var(--accent-primary)" />
+      {arrow.double ? (
+        <path d={arrowStartHeadPath(arrow.points, arrow.mode, head)} fill="var(--accent-primary)" />
+      ) : null}
+      {anchor && label ? (
+        <text
+          x={anchor.x}
+          y={anchor.y - 10}
+          textAnchor="middle"
+          fontSize={12}
+          fontWeight={700}
+          letterSpacing="0.06em"
+          fill="var(--stroke-primary)"
+          stroke="var(--bg-canvas)"
+          strokeWidth={4}
+          paintOrder="stroke"
+          strokeLinejoin="round"
+          style={{ pointerEvents: 'none', userSelect: 'none' }}
+        >
+          {label.toUpperCase()}
+        </text>
+      ) : null}
     </g>
   )
 }
@@ -260,7 +306,12 @@ export function Scene({
           />
         ))}
         {doc.arrows.map((arrow) => (
-          <ArrowNode key={arrow.id} arrow={arrow} onPointerDown={(e) => down(e, arrow.id)} />
+          <ArrowNode
+            key={arrow.id}
+            arrow={arrow}
+            onPointerDown={(e) => down(e, arrow.id)}
+            onDoubleClick={() => onElementDoubleClick(arrow.id)}
+          />
         ))}
         {doc.pins.map((pin) => (
           <PinNode
