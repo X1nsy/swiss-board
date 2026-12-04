@@ -57,6 +57,7 @@ interface BoardState {
   setUi: (patch: Partial<Ui>) => void
   clearDoc: () => void
   loadSample: () => void
+  resetPinNumbering: () => void
 }
 
 const ARROW_MODES = ['free', 'curved', 'ortho', 'straight'] as const
@@ -241,6 +242,13 @@ export const useBoard = create<BoardState>((set, get) => ({
       future: [],
       ui: { ...state.ui, zoom: 1, pan: { x: 40, y: 40 } },
     })),
+
+  resetPinNumbering: () => {
+    if (get().doc.nextPin === 1) return
+    get().commit((doc) => {
+      doc.nextPin = 1
+    })
+  },
 }))
 
 /* ------------------------------ persistence ------------------------------- */

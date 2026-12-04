@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Check, X } from 'lucide-react'
+import { Check, RotateCcw, X } from 'lucide-react'
 import { useBoard } from '../store'
 import { THEMES } from '../theme'
 import type { GridMode, Units } from '../types'
@@ -160,6 +160,8 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
   const setSettings = useBoard((s) => s.setSettings)
   const clearDoc = useBoard((s) => s.clearDoc)
   const loadSample = useBoard((s) => s.loadSample)
+  const resetPinNumbering = useBoard((s) => s.resetPinNumbering)
+  const nextPin = useBoard((s) => s.doc.nextPin)
   const [confirmClear, setConfirmClear] = useState(false)
   const [activeTab, setActiveTab] = useState<TabId>('theme')
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -433,6 +435,26 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
             <span className={confirmClear ? 'text-[11.5px] leading-[1.4]' : 'settings-hint'}>
               {confirmClear ? 'Click again to remove every element. This cannot be undone.' : 'Remove every element and start blank.'}
             </span>
+          </button>
+        </div>
+        <div className="mt-2 flex flex-col items-start justify-between gap-3 border-2 border-[var(--surface-border)] p-3 sm:flex-row sm:items-center">
+          <div className="min-w-0">
+            <div className="settings-label">Pin numbering</div>
+            <p className="settings-hint mt-1">
+              Next person pin:{' '}
+              <span className="num font-bold text-[var(--text-primary)]">
+                {String(nextPin).padStart(2, '0')}
+              </span>
+              . Reset to 1 without changing placed pins.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={resetPinNumbering}
+            className="btn-quiet flex shrink-0 items-center gap-2 border-2 border-[var(--surface-border)] px-3 py-2"
+          >
+            <RotateCcw size={13} strokeWidth={2.4} />
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.08em]">Reset to 1</span>
           </button>
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--hairline)] pt-4">

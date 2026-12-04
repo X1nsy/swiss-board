@@ -35,13 +35,15 @@ npm run preview    # serve the production build
   measured lengths.
 - **Ink** — a solid technical pen (1–12 px) and a translucent highlighter (12–48 px) share
   one tool, with theme-aware ink swatches and a custom colour picker.
-- **Position pins** — auto-numbered badges; double-click to edit number and role.
+- **Position pins** - auto-numbered badges; double-click to edit number and role. Reset the next
+  pin number to 1 from Settings → Board.
 - **Text labels**, drag eraser for continuous removal, multi-select with Shift, marquee selection.
 - **History** — Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z (or Ctrl + Y).
 - **Six themes** — Minimal Swiss, Dark Mode, Blueprint, Cyberpunk, Vellum Draft, Sage
   Botanical. Everything — canvas, grid, strokes, arrows, toolbars — switches instantly.
-- **Tabbed settings** — one 44 px icon opens a Swiss panel split into Theme, Canvas,
+- **Tabbed settings** - one 44 px icon opens a Swiss panel split into Theme, Canvas,
   Guides, Units and Board tabs. Arrow keys move between tabs; every change saves locally.
+  The Board tab also resets the next position-pin number to 1.
 - **Floating-to-docked toolbar** — click the `+` to open the full rail at that spot, or
   drag the `+` and release within 24 px of either side to dock. Drop it in the lower centre
   and it snaps into a horizontal bar along the bottom edge. Drag the rail grip to move it
