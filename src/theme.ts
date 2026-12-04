@@ -22,7 +22,7 @@ export const THEMES: ThemeDef[] = [
     bg: '#ffffff',
     grid: '#d9d9d9',
     stroke: '#111111',
-    accent: '#d92626',
+    accent: '#E30613',
     accentContrast: '#ffffff',
     surface: '#ffffff',
     surface2: '#f4f4f3',

@@ -134,7 +134,7 @@ export async function exportBoard(options: ExportOptions) {
       rect.setAttribute('y', `${rectY}`)
       rect.setAttribute('width', `${width}`)
       rect.setAttribute('height', '18')
-      rect.setAttribute('rx', '9')
+      rect.setAttribute('rx', '0')
       rect.setAttribute('fill', theme.surface)
       rect.setAttribute('stroke', theme.stroke)
       rect.setAttribute('stroke-opacity', '0.14')
@@ -167,7 +167,7 @@ export async function exportBoard(options: ExportOptions) {
       rect.setAttribute('y', `${rectY}`)
       rect.setAttribute('width', `${width}`)
       rect.setAttribute('height', '18')
-      rect.setAttribute('rx', '9')
+      rect.setAttribute('rx', '0')
       rect.setAttribute('fill', theme.accent)
       group.appendChild(rect)
 

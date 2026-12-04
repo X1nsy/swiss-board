@@ -1,7 +1,7 @@
 import type { PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react'
 import type { Arrow, Doc, Label, Pin, Point, Shape, Stroke, Tool } from '../types'
 import { PIN_RADIUS, arrowHeadPath, arrowMidpoint, arrowPath, arrowStartHeadPath, shapeLabelSize } from '../lib/geometry'
-import { brushPath } from '../lib/brush'
+import { inkPath } from '../lib/brush'
 
 interface SceneProps {
   doc: Doc
@@ -86,8 +86,8 @@ function ShapeNode({
           textAnchor="middle"
           dominantBaseline="central"
           fontSize={fontSize}
-          fontWeight={500}
-          letterSpacing="0.02em"
+          fontWeight={700}
+          letterSpacing="0.04em"
           fill="var(--stroke-primary)"
           style={{ pointerEvents: 'none', userSelect: 'none' }}
         >
@@ -224,15 +224,28 @@ function PinNode({
 }
 
 function StrokeNode({ stroke, onPointerDown }: { stroke: Stroke; onPointerDown: (event: ReactPointerEvent) => void }) {
+  const opacity = stroke.kind === 'highlighter' ? 0.32 : 1
   return (
-    <path
-      data-id={stroke.id}
-      data-kind="stroke"
-      d={brushPath(stroke.points, stroke.size, stroke.angle)}
-      fill={stroke.color}
-      onPointerDown={onPointerDown}
-      style={{ cursor: 'inherit' }}
-    />
+    <g data-id={stroke.id} data-kind="stroke" onPointerDown={onPointerDown} style={{ cursor: 'inherit' }}>
+      <path
+        d={inkPath(stroke.points, stroke.kind)}
+        fill="none"
+        stroke="transparent"
+        strokeWidth={Math.max(18, stroke.size)}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d={inkPath(stroke.points, stroke.kind)}
+        fill="none"
+        stroke={stroke.color}
+        strokeWidth={stroke.size}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity={opacity}
+        style={{ pointerEvents: 'none' }}
+      />
+    </g>
   )
 }
 
@@ -253,7 +266,7 @@ function LabelNode({
       y={label.y}
       fontSize={label.size}
       fill="var(--stroke-primary)"
-      fontWeight={500}
+      fontWeight={600}
       letterSpacing="0.01em"
       onPointerDown={onPointerDown}
       onDoubleClick={(e) => {
@@ -276,7 +289,7 @@ export function Scene({
   onElementPointerDown,
   onElementDoubleClick,
 }: SceneProps) {
-  const interactive = tool === 'select' || tool === 'eraser' || tool === 'text'
+  const interactive = tool === 'select' || tool === 'eraser'
   const down = (event: ReactPointerEvent, id: string) => {
     event.stopPropagation()
     onElementPointerDown(event, id)

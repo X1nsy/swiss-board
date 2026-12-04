@@ -1,9 +1,9 @@
-import { motion } from 'motion/react'
-import { ArrowLeftRight, ArrowRight, CornerDownRight, Spline } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, CornerDownRight, PenLine, Spline } from 'lucide-react'
 import { useBoard } from '../store'
 import type { ArrowStyle, ArrowMode } from '../types'
 
 const ROUTES: { id: ArrowMode; label: string; icon: typeof Spline }[] = [
+  { id: 'free', label: 'Free', icon: PenLine },
   { id: 'curved', label: 'Curved', icon: Spline },
   { id: 'ortho', label: '90°', icon: CornerDownRight },
   { id: 'straight', label: 'Straight', icon: ArrowRight },
@@ -72,8 +72,8 @@ export function ArrowBar() {
     })
   }
 
-  const toggleClass = () =>
-    'rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.07em] transition-colors'
+  const toolButton =
+    'seg-btn flex h-7 items-center gap-1.5 border border-[var(--surface-border)] px-2 text-[10px] font-bold uppercase tracking-[0.07em]'
 
   const dockClass =
     dock === 'left'
@@ -83,46 +83,45 @@ export function ArrowBar() {
         : ''
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 14, scale: 0.97 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-      className={`fixed bottom-5 left-1/2 z-30 w-max max-w-[calc(100vw-20px)] -translate-x-1/2 rounded-[18px] border-2 border-[var(--surface-border)] bg-[var(--surface-ui)] p-1.5 shadow-[var(--ui-shadow-lg)] ${dockClass}`}
+    <div
+      role="group"
+      aria-label="Arrow controls"
+      className={`pop-in fixed bottom-4 left-1/2 z-50 w-max max-w-[calc(100vw-20px)] -translate-x-1/2 border-2 border-[var(--surface-border)] bg-[var(--surface-ui)] p-1.5 max-sm:bottom-20 ${dockClass}`}
     >
       <div className="flex flex-wrap items-center justify-center gap-1">
         <span className="swiss-kicker px-2">Route</span>
-        {ROUTES.map((route) => {
-          const Icon = route.icon
-          const isActive = activeMode === route.id
-          return (
-            <button
-              key={route.id}
-              type="button"
-              aria-pressed={isActive}
-              onClick={() => setMode(route.id)}
-              className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.07em] transition-colors"
-              style={{
-                background: isActive ? 'var(--accent-primary)' : 'transparent',
-                color: isActive ? 'var(--accent-contrast)' : 'var(--text-primary)',
-              }}
-            >
-              <Icon size={13} strokeWidth={2.1} />
-              {route.label}
-            </button>
-          )
-        })}
+        <div className="flex border border-[var(--surface-border)]">
+          {ROUTES.map((route, index) => {
+            const Icon = route.icon
+            const isActive = activeMode === route.id
+            return (
+              <button
+                key={route.id}
+                type="button"
+                aria-pressed={isActive}
+                data-active={isActive}
+                onClick={() => setMode(route.id)}
+                className="seg-btn flex h-7 items-center gap-1.5 px-2 text-[10px] font-bold uppercase tracking-[0.07em]"
+                style={{
+                  borderRight:
+                    index < ROUTES.length - 1 ? '1px solid var(--surface-border)' : undefined,
+                }}
+              >
+                <Icon size={13} strokeWidth={2.1} />
+                {route.label}
+              </button>
+            )
+          })}
+        </div>
 
         <span className="mx-0.5 h-5 w-px bg-[color-mix(in_srgb,var(--surface-border)_28%,transparent)]" />
 
         <button
           type="button"
           aria-pressed={style.dashed}
+          data-active={style.dashed}
           onClick={() => patchStyle({ dashed: !style.dashed })}
-          className={toggleClass()}
-          style={{
-            background: style.dashed ? 'var(--accent-primary)' : 'transparent',
-            color: style.dashed ? 'var(--accent-contrast)' : 'var(--text-primary)',
-          }}
+          className={toolButton}
           title="Dashed route"
         >
           Dash
@@ -130,12 +129,9 @@ export function ArrowBar() {
         <button
           type="button"
           aria-pressed={style.double}
+          data-active={style.double}
           onClick={() => patchStyle({ double: !style.double })}
-          className={toggleClass()}
-          style={{
-            background: style.double ? 'var(--accent-primary)' : 'transparent',
-            color: style.double ? 'var(--accent-contrast)' : 'var(--text-primary)',
-          }}
+          className={toolButton}
           title="Heads at both ends"
         >
           2×
@@ -150,10 +146,11 @@ export function ArrowBar() {
             step={0.5}
             value={style.width}
             onChange={(e) => patchStyle({ width: Number(e.target.value) })}
-            className="h-1 w-14 cursor-pointer accent-[var(--accent-primary)]"
+            className="h-1 w-14 cursor-pointer appearance-none bg-[color-mix(in_srgb,var(--stroke-primary)_18%,transparent)]"
+            style={{ accentColor: 'var(--accent-primary)' }}
             aria-label="Route thickness"
           />
-          <span className="w-4 text-right text-[var(--text-primary)]">{style.width}</span>
+          <span className="num w-4 text-right text-[var(--text-primary)]">{style.width}</span>
         </label>
 
         <label className="flex items-center gap-1.5 px-1.5 text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--text-muted)]">
@@ -165,21 +162,19 @@ export function ArrowBar() {
             step={2}
             value={style.head}
             onChange={(e) => patchStyle({ head: Number(e.target.value) })}
-            className="h-1 w-14 cursor-pointer accent-[var(--accent-primary)]"
+            className="h-1 w-14 cursor-pointer appearance-none bg-[color-mix(in_srgb,var(--stroke-primary)_18%,transparent)]"
+            style={{ accentColor: 'var(--accent-primary)' }}
             aria-label="Arrowhead size"
           />
-          <span className="w-4 text-right text-[var(--text-primary)]">{style.head}</span>
+          <span className="num w-4 text-right text-[var(--text-primary)]">{style.head}</span>
         </label>
 
         <button
           type="button"
           aria-pressed={showLength}
+          data-active={showLength}
           onClick={() => setSettings({ showArrowLength: !showLength })}
-          className={toggleClass()}
-          style={{
-            background: showLength ? 'var(--accent-primary)' : 'transparent',
-            color: showLength ? 'var(--accent-contrast)' : 'var(--text-primary)',
-          }}
+          className={toolButton}
           title="Show measured route length"
         >
           Len
@@ -189,7 +184,7 @@ export function ArrowBar() {
           <button
             type="button"
             onClick={reverse}
-            className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.07em] text-[var(--text-primary)] hover:bg-[var(--surface-ui-2)]"
+            className={`${toolButton} border-transparent`}
             title="Reverse direction"
           >
             <ArrowLeftRight size={12} strokeWidth={2.1} />
@@ -197,6 +192,6 @@ export function ArrowBar() {
           </button>
         ) : null}
       </div>
-    </motion.div>
+    </div>
   )
 }

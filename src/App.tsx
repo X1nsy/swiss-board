@@ -105,11 +105,11 @@ export default function App() {
           {toast ? (
             <motion.div
               key="toast"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 6 }}
-              transition={{ duration: 0.18 }}
-              className="pointer-events-none fixed bottom-20 left-1/2 z-[60] -translate-x-1/2 rounded-full border border-[var(--surface-border)] bg-[var(--surface-ui)] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.09em] shadow-[var(--ui-shadow)]"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.12, ease: 'linear' }}
+              className="pointer-events-none fixed bottom-20 left-1/2 z-[60] -translate-x-1/2 border-2 border-[var(--surface-border)] bg-[var(--surface-ui)] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.09em]"
               role="status"
             >
               {toast}

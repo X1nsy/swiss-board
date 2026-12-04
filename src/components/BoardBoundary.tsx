@@ -29,7 +29,7 @@ export class BoardBoundary extends Component<BoardBoundaryProps, BoardBoundarySt
 
     return (
       <div className="grid h-dvh w-screen place-items-center bg-[var(--bg-canvas)] p-6 text-[var(--text-primary)]">
-        <div className="w-full max-w-[430px] rounded-[18px] border-2 border-[var(--surface-border)] bg-[var(--surface-ui)] p-6 shadow-[var(--ui-shadow-lg)]">
+        <div className="w-full max-w-[430px] border-2 border-[var(--surface-border)] bg-[var(--surface-ui)] p-6">
           <div className="swiss-kicker mb-2">Board error</div>
           <h1 className="mb-2 text-[22px] font-black uppercase tracking-[-0.01em]">
             The canvas stopped
@@ -42,19 +42,19 @@ export class BoardBoundary extends Component<BoardBoundaryProps, BoardBoundarySt
             <button
               type="button"
               onClick={() => this.setState({ error: null })}
-              className="rounded-[10px] border-2 border-[var(--surface-border)] px-3 py-2 text-[11px] font-bold uppercase tracking-[0.08em] hover:bg-[var(--surface-ui-2)]"
+              className="btn-quiet border-2 border-[var(--surface-border)] px-3 py-2 text-[11px] font-bold uppercase tracking-[0.08em]"
             >
               Try again
             </button>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="rounded-[10px] bg-[var(--accent-primary)] px-3 py-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--accent-contrast)]"
+              className="border-2 border-[var(--accent-primary)] bg-[var(--accent-primary)] px-3 py-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--accent-contrast)] transition-colors duration-[120ms] hover:border-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--surface-ui)]"
             >
               Reload
             </button>
           </div>
-          <pre className="mt-4 overflow-x-auto rounded-[8px] bg-[var(--surface-ui-2)] p-2 text-[10px] leading-snug text-[var(--text-muted)]">
+          <pre className="mt-4 overflow-x-auto border-2 border-[var(--hairline)] bg-[var(--surface-ui-2)] p-2 text-[10px] leading-snug text-[var(--text-muted)]">
             {this.state.error.message}
           </pre>
         </div>

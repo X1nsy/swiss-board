@@ -14,8 +14,9 @@ export type GridMode = 'dot' | 'line' | 'blank'
 export type Units = 'px' | 'ft' | 'm'
 export type ThemeId = 'minimal' | 'dark' | 'blueprint' | 'cyberpunk' | 'vellum' | 'sage'
 export type ShapeKind = 'rect' | 'circle' | 'door' | 'wall'
-export type ArrowMode = 'curved' | 'ortho' | 'straight'
-export type DockSide = 'left' | 'right' | null
+export type ArrowMode = 'free' | 'curved' | 'ortho' | 'straight'
+export type DockSide = 'left' | 'right' | 'free' | null
+export type InkKind = 'pen' | 'highlighter'
 
 export interface ArrowStyle {
   width: number
@@ -65,8 +66,9 @@ export interface Stroke {
   id: string
   points: Point[]
   size: number
-  angle: number
+  kind: InkKind
   color: string
+  angle?: number
 }
 
 export interface Label {
@@ -100,7 +102,7 @@ export interface Ui {
   arrowMode: ArrowMode
   arrowStyle: ArrowStyle
   brushSize: number
-  brushAngle: number
+  brushKind: InkKind
   brushColor: string
   dock: DockSide
   dockPos: Point | null
@@ -124,7 +126,7 @@ export type Draft =
       dashed?: boolean
       double?: boolean
     }
-  | { kind: 'brush'; points: Point[]; size: number; angle: number; color: string }
+  | { kind: 'brush'; points: Point[]; size: number; ink: InkKind; color: string }
   | { kind: 'marquee'; rect: Rect }
 
 export type ElementKind = 'shape' | 'arrow' | 'pin' | 'stroke' | 'label'

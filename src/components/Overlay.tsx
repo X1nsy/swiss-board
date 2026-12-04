@@ -12,7 +12,7 @@ import {
   formatLength,
   hasArrowSpan,
 } from '../lib/geometry'
-import { brushPath } from '../lib/brush'
+import { inkPath } from '../lib/brush'
 import { PIN_RADIUS } from '../lib/geometry'
 
 export type HandleId = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
@@ -167,7 +167,15 @@ export function Overlay({
 
         {draftBrush ? (
           <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
-            <path d={brushPath(draftBrush.points, draftBrush.size, draftBrush.angle)} fill={draftBrush.color} opacity={0.9} />
+            <path
+              d={inkPath(draftBrush.points, draftBrush.ink)}
+              fill="none"
+              stroke={draftBrush.color}
+              strokeWidth={draftBrush.size}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity={draftBrush.ink === 'highlighter' ? 0.32 : 0.9}
+            />
           </g>
         ) : null}
 
@@ -274,7 +282,7 @@ export function Overlay({
         {chips.map((chip) => (
           <div
             key={chip.key}
-            className="absolute whitespace-nowrap rounded-full border border-[color-mix(in_srgb,var(--stroke-primary)_14%,transparent)] bg-[var(--surface-ui)] px-[7px] py-[2px] text-[10px] font-medium tracking-[0.04em] text-[var(--text-muted)] shadow-[0_2px_6px_rgb(0_0_0_/_0.08)]"
+            className="absolute whitespace-nowrap border border-[var(--hairline)] bg-[var(--surface-ui)] px-[7px] py-[2px] text-[10px] font-medium tracking-[0.04em] text-[var(--text-muted)]"
             style={
               chip.anchor === 'middle'
                 ? { left: sx(chip.x), top: sy(chip.y), transform: 'translate(-50%, -100%)' }
@@ -288,7 +296,7 @@ export function Overlay({
         {lengthChips.map((chip) => (
           <div
             key={chip.key}
-            className="absolute whitespace-nowrap rounded-full bg-[var(--accent-primary)] px-[6px] py-[1px] text-[9.5px] font-semibold tracking-[0.05em] text-[var(--accent-contrast)] shadow-[0_2px_6px_rgb(0_0_0_/_0.14)]"
+            className="absolute whitespace-nowrap bg-[var(--accent-primary)] px-[6px] py-[1px] text-[9.5px] font-semibold tracking-[0.05em] text-[var(--accent-contrast)]"
             style={{
               left: sx(chip.x),
               top: sy(chip.y),
@@ -301,7 +309,7 @@ export function Overlay({
 
         {draftShape ? (
           <div
-            className="absolute whitespace-nowrap rounded-full bg-[var(--accent-primary)] px-[7px] py-[2px] text-[10px] font-medium tracking-[0.04em] text-[var(--accent-contrast)] shadow-[0_2px_6px_rgb(0_0_0_/_0.15)]"
+            className="absolute whitespace-nowrap bg-[var(--accent-primary)] px-[7px] py-[2px] text-[10px] font-medium tracking-[0.04em] text-[var(--accent-contrast)]"
             style={{
               left: sx(draftShape.rect.x + draftShape.rect.w / 2),
               top: sy(draftShape.rect.y) - 8,

@@ -14,12 +14,16 @@ printed plan.
 
 1. **The canvas is the product.** Chrome sits in corners and rails; nothing is permanently
    docked in the middle of the workspace.
-2. **Swiss structure, expressive motion.** Zero-radius document geometry, uppercase labels,
-   2 px rules; rounded floating controls that spring when they move. Motion explains state
-   changes (dock morph, reset zoom entering the pill) and never decorates idle content.
-3. **Direct manipulation.** Eight resize handles, live dimensions while dragging, alignment
-   guides, double-click to name, click-to-add arrow points.
-4. **Exports are first-class.** Export equals what is on the board, with the theme's grid
+2. **Swiss structure, functional motion.** Zero-radius chrome, 2 px rules, no shadows, one
+   signal accent per theme, uppercase display type. Interaction is 120 ms linear: hover
+   inverts ink and paper, press changes colour only, popovers clip/fade, and nothing scales
+   or springs. Motion confirms state; it never decorates idle content.
+3. **The toolbar follows the pointer.** Clicking the `+` opens the full rail where it sits.
+   The rail is freely draggable and stays where released; edge docking is an optional
+   convenience within 24 px of a side, never the default.
+4. **Direct manipulation.** Eight resize handles, live dimensions while dragging, alignment
+   guides, double-click to name, freehand arrow tracing and click-to-add waypoints.
+5. **Exports are first-class.** Export equals what is on the board, with the theme's grid
    and measurements, cropped to content with generous padding.
 
 ## Rendering model
@@ -28,10 +32,13 @@ printed plan.
   `transform="translate(pan) scale(zoom)"` group.
 - Overlays (selection, handles, guides, chips, drafts) render in screen coordinates so their
   stroke weight and type size stay constant at any zoom.
-- The calligraphy nib is a filled polygon: the centreline is offset ±size/2 along the nib
-  axis, then both edges are smoothed and closed. Apparent width therefore changes with
-  direction, as a real chisel nib does.
-- Dimension chips are HTML for crisp text, but exporters re-emit them as SVG in world units.
+- Ink is a stroked path with round caps and joins. The pen is solid at the selected width
+  (1–12 px); the highlighter uses the same centreline at 0.32 opacity and 12–48 px. Both
+  store their own colour, so annotations keep their meaning when the theme changes.
+- Arrows have four route modes. Freehand samples the pointer path, thins and smooths it, and
+  ends with a head at the cursor. Curved, 90° and straight use the waypoint route exactly.
+- Dimension chips are HTML for crisp text, but exporters re-emit them as SVG in world units,
+  with square corners to match the chrome.
 
 ## State and history
 
@@ -42,7 +49,7 @@ with a 400 ms debounce plus pagehide flush.
 
 ## Theming
 
-`theme.ts` is the single source of truth: six palettes of nine tokens each. `applyTheme`
+`theme.ts` is the single source of truth: six palettes of ten tokens each. `applyTheme`
 writes CSS custom properties to `document.documentElement`, so canvas, grid, SVG strokes and
 every control update in one frame. Theme cards in Settings render miniature diagrams from
 the same objects, so previews cannot drift from the real palette.
@@ -51,7 +58,8 @@ the same objects, so previews cannot drift from the real palette.
 
 1. Compute world bounds of all elements, pad by 64 px.
 2. Clone the live scene SVG; reset the viewport transform.
-3. Inject `:root` theme variables, a background rect, a grid pattern and dimension chips.
+3. Inject `:root` theme variables, a background rect, a grid pattern, square dimension chips
+   and arrow-length chips.
 4. Serialise, load as an image, draw to a 2× canvas (capped at 4800 px on the long edge).
 5. PNG → blob download; PDF → jsPDF page sized to the crop, embedding the raster.
 
@@ -60,7 +68,7 @@ the same objects, so previews cannot drift from the real palette.
 - **No rotation or freeform polygons** — the brief is venue layout, not illustration.
 - **Auto-crop export only** — "current viewport" export adds options without adding value
   for a plan that is usually the whole board.
-- **Theme-changing existing brush ink** — strokes store their own hex so a red annotation
-  stays red across themes, rather than shifting meaning when the palette changes.
+- **Theme-changing existing ink** — strokes store their own hex so a red annotation stays
+  red across themes, rather than shifting meaning when the palette changes.
 - **SVG over canvas** — DOM hit-testing and crisp vector export beat a bespoke render loop
   for this element count.

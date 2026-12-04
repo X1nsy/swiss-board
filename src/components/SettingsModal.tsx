@@ -37,8 +37,9 @@ function ThemeCard({
       type="button"
       onClick={onSelect}
       aria-pressed={active}
-      className="group relative overflow-hidden rounded-[12px] border-2 text-left transition-transform active:scale-[0.98]"
-      style={{ borderColor: active ? theme.accent : 'color-mix(in srgb, var(--text-muted) 32%, transparent)' }}
+      data-active={active}
+      className="theme-card group relative overflow-hidden text-left"
+      style={active ? { borderColor: theme.accent } : undefined}
     >
       <svg viewBox="0 0 132 66" className="block h-[64px] w-full" style={{ background: theme.bg }}>
         <defs>
@@ -56,7 +57,7 @@ function ThemeCard({
         <span className="flex-1 truncate text-[10px] font-bold uppercase tracking-[0.07em]">{theme.label}</span>
         {active ? (
           <span
-            className="grid h-4 w-4 place-items-center rounded-full"
+            className="grid h-4 w-4 place-items-center"
             style={{ background: theme.accent, color: theme.accentContrast }}
           >
             <Check size={10} strokeWidth={3} />
@@ -90,16 +91,14 @@ function Toggle({
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className="relative h-6 w-11 shrink-0 rounded-full border-2 transition-colors"
+        className="grid h-7 w-7 shrink-0 place-items-center border-2 transition-colors duration-[120ms]"
         style={{
-          background: checked ? 'var(--accent-primary)' : 'color-mix(in srgb, var(--stroke-primary) 12%, transparent)',
-          borderColor: checked ? 'var(--accent-primary)' : 'color-mix(in srgb, var(--stroke-primary) 22%, transparent)',
+          background: checked ? 'var(--accent-primary)' : 'transparent',
+          borderColor: checked ? 'var(--accent-primary)' : 'var(--text-primary)',
+          color: checked ? 'var(--accent-contrast)' : 'var(--text-primary)',
         }}
       >
-        <span
-          className="block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150"
-          style={{ transform: checked ? 'translateX(21px)' : 'translateX(1px)' }}
-        />
+        {checked ? <Check size={14} strokeWidth={3} /> : null}
       </button>
     </div>
   )
@@ -159,16 +158,16 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="settings-title"
-            initial={{ opacity: 0, scale: 0.94, y: 14 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 10 }}
-            transition={{ type: 'spring', stiffness: 340, damping: 28 }}
-            className="max-h-[calc(100dvh-32px)] w-full max-w-[720px] overflow-y-auto rounded-[20px] border-2 border-[var(--surface-border)] bg-[var(--surface-ui)] p-5 shadow-[var(--ui-shadow-lg)] sm:p-7"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.12, ease: 'linear' }}
+            className="max-h-[calc(100dvh-32px)] w-full max-w-[720px] overflow-y-auto border-2 border-[var(--surface-border)] bg-[var(--surface-ui)] p-5 sm:p-7"
           >
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
                 <div className="swiss-kicker mb-1">Swiss Board</div>
-                <h2 id="settings-title" className="text-[26px] font-black uppercase leading-none tracking-[-0.02em]">
+                <h2 id="settings-title" className="type-title text-[28px]">
                   Settings
                 </h2>
               </div>
@@ -179,7 +178,8 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                   setConfirmClear(false)
                   onClose()
                 }}
-                aria-label="Close settings"                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-[var(--surface-border)] transition-transform active:scale-90"
+                aria-label="Close settings"
+                className="btn-quiet grid h-9 w-9 shrink-0 place-items-center border-2 border-[var(--surface-border)]"
               >
                 <X size={16} strokeWidth={2.4} />
               </button>
@@ -205,8 +205,8 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                 </div>
               </section>
 
-              <div className="grid gap-x-7 gap-y-5 sm:grid-cols-2">
-                <div className="space-y-5">
+              <div className="grid gap-x-6 gap-y-5 md:grid-cols-12">
+                <div className="space-y-5 md:col-span-7">
                   <section className={sectionClass}>
                     <h3 className="swiss-kicker mb-2.5">Canvas</h3>
                     <div className="grid grid-cols-3 gap-2">
@@ -217,13 +217,9 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                             key={option.id}
                             type="button"
                             aria-pressed={active}
+                            data-active={active}
                             onClick={() => setSettings({ grid: option.id })}
-                            className="overflow-hidden rounded-[10px] border-2 text-left transition-transform active:scale-[0.98]"
-                            style={{
-                              borderColor: active
-                                ? 'var(--accent-primary)'
-                                : 'color-mix(in srgb, var(--text-muted) 32%, transparent)',
-                            }}
+                            className="pick-card overflow-hidden text-left"
                           >
                             <div
                               className="h-9 w-full"
@@ -262,7 +258,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                   </section>
                 </div>
 
-                <div className="space-y-5">
+                <div className="space-y-5 md:col-span-5">
                   <section className={sectionClass}>
                     <div className="mb-2.5 flex items-baseline justify-between">
                       <h3 className="swiss-kicker">Units &amp; scale</h3>
@@ -278,16 +274,9 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                             key={option.id}
                             type="button"
                             aria-pressed={active}
+                            data-active={active}
                             onClick={() => setSettings({ units: option.id })}
-                            className="rounded-[10px] border-2 px-1.5 py-2.5 text-[11px] font-semibold transition-transform active:scale-[0.98]"
-                            style={{
-                              borderColor: active
-                                ? 'var(--accent-primary)'
-                                : 'color-mix(in srgb, var(--text-muted) 32%, transparent)',
-                              background: active
-                                ? 'color-mix(in srgb, var(--accent-primary) 8%, var(--surface-ui))'
-                                : 'var(--surface-ui)',
-                            }}
+                            className="pick-card px-1.5 py-2.5 text-[11px] font-semibold"
                           >
                             {option.label}
                           </button>
@@ -307,7 +296,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                             const value = Number(event.target.value)
                             if (Number.isFinite(value) && value > 0) setSettings({ pxPerFoot: value })
                           }}
-                          className="w-16 rounded-[6px] border border-[color-mix(in_srgb,var(--surface-border)_35%,transparent)] bg-[var(--surface-ui-2)] px-2 py-1 text-[12px] tabular-nums outline-none"
+                          className="w-16 border-2 border-[var(--hairline)] bg-[var(--surface-ui-2)] px-2 py-1 text-[12px] tabular-nums outline-none transition-colors duration-[120ms] focus:border-[var(--text-primary)]"
                         />
                         <span className="text-[var(--text-muted)]">px = 1 ft</span>
                       </label>
@@ -324,7 +313,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                           setConfirmClear(false)
                           onClose()
                         }}
-                        className="rounded-[9px] border-2 border-[var(--surface-border)] px-3 py-2 text-[11px] font-bold uppercase tracking-[0.08em] transition-transform active:scale-95"
+                        className="btn-quiet border-2 border-[var(--surface-border)] px-3 py-2 text-[11px] font-bold uppercase tracking-[0.08em]"
                       >
                         Load sample venue
                       </button>
@@ -339,12 +328,11 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                           setConfirmClear(false)
                           onClose()
                         }}
-                        className="rounded-[9px] border-2 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.08em] transition-transform active:scale-95"
-                        style={{
-                          borderColor: 'var(--accent-primary)',
-                          color: confirmClear ? 'var(--accent-contrast)' : 'var(--accent-primary)',
-                          background: confirmClear ? 'var(--accent-primary)' : 'transparent',
-                        }}
+                        className={`btn-quiet border-2 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.08em] ${
+                          confirmClear
+                            ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
+                            : 'border-[var(--accent-primary)] text-[var(--accent-primary)]'
+                        }`}
                       >
                         {confirmClear ? 'Confirm clear canvas' : 'Clear canvas'}
                       </button>

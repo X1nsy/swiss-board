@@ -274,6 +274,7 @@ export function arrowPath(points: Point[], mode: ArrowMode): string {
   if (pts.length < 2) return ''
   if (mode === 'ortho') return roundedPolyline(orthoPoints(pts), 16)
   if (mode === 'straight') return straightPath(pts)
+  if (mode === 'free') return roundedPolyline(pts, 10)
   return curvedPath(pts)
 }
 

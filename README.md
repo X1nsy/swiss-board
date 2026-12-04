@@ -1,8 +1,8 @@
 # Swiss Board
 
 A fast, tactile venue and floor-plan whiteboard for the browser. Size up a room, drop hollow
-shapes with live dimensions, route foot-traffic arrows, pin positions, and sketch with a
-calligraphy nib — then export a clean PNG or PDF in any of six themes.
+shapes with live dimensions, route foot-traffic arrows, pin positions, and annotate with a
+technical pen or highlighter — then export a clean PNG or PDF in any of six themes.
 
 Built with React 19, TypeScript, Vite, Tailwind CSS 4, Motion, Zustand and an SVG scene.
 
@@ -13,7 +13,7 @@ Built with React 19, TypeScript, Vite, Tailwind CSS 4, Motion, Zustand and an SV
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # geometry + brush unit tests
+npm test           # geometry, arrows and ink unit tests
 npm run build      # type-check and produce dist/
 npm run preview    # serve the production build
 ```
@@ -28,18 +28,21 @@ npm run preview    # serve the production build
 - **Smart guides** — dashed alignment lines appear when edges or centres line up with
   other shapes while moving.
 - **Units** — pixels, feet or metres, with a configurable `px per foot` ratio (default 10).
-- **Arrows** — curved, 90° or straight routes, drawn by drag or click-to-place. Dash,
-  thickness, head size, double heads, reverse, endpoint snapping to rooms and pins,
-  draggable waypoints and optional measured lengths.
-- **Calligraphy brush** — chisel nib with size, nib angle (0–180°) and theme-aware ink
-  swatches plus a custom colour picker.
+- **Arrows** — freehand by default: drag to trace the route under your cursor, and the
+  preview follows the traced path. Curved, 90° and straight routes remain exact modes.
+  Click to place waypoints, then edit, insert or Alt-click to remove points. Dash, thickness,
+  head size, double heads, reverse, endpoint snapping to rooms and pins, and optional
+  measured lengths.
+- **Ink** — a solid technical pen (1–12 px) and a translucent highlighter (12–48 px) share
+  one tool, with theme-aware ink swatches and a custom colour picker.
 - **Position pins** — auto-numbered badges; double-click to edit number and role.
 - **Text labels**, eraser, multi-select with Shift, marquee selection.
 - **History** — Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z (or Ctrl + Y).
 - **Six themes** — Minimal Swiss, Dark Mode, Blueprint, Cyberpunk, Vellum Draft, Sage
   Botanical. Everything — canvas, grid, strokes, arrows, toolbars — switches instantly.
-- **Floating-to-docked toolbar** — click the `+` to dock the rail at the nearest edge, or
-  drag it; drop within 60 px of either edge to dock. The grip or `×` minimizes it back to a
+- **Floating-to-docked toolbar** — click the `+` to open the full rail at that spot, or
+  drag the `+` and release within 24 px of either edge to dock. Drag the rail grip to move it
+  anywhere; it stays where you drop it. The grip double-click or `×` minimizes it back to a
   FAB at the rail's current position. Presets live in their own rail button.
 - **Export** — auto-cropped PNG (2×) or PDF with the active theme, grid, dimensions, arrow
   labels and measured route lengths.
@@ -52,7 +55,7 @@ npm run preview    # serve the production build
 | `V` | Select / move |
 | `R` | Hollow shapes (rectangle, then pick others in the rail flyout) |
 | `A` | Arrow |
-| `B` | Calligraphy brush |
+| `B` | Ink pen / highlighter |
 | `P` | Position pin |
 | `T` | Text label |
 | `E` | Eraser |
@@ -72,13 +75,13 @@ src/
   types.ts                document model
   index.css               Tailwind theme mapping, Swiss UI primitives
   lib/geometry.ts         snapping, guides, arrows, bounds, units, dimension chips
-  lib/brush.ts            chisel-nib swept path, point thinning, ids
+  lib/brush.ts            pen / highlighter path, point thinning, ids
   lib/sample.ts           starter venue
   lib/export.ts           SVG clone → standalone doc → canvas → PNG/PDF
   components/Scene.tsx    all diagram elements (pure SVG)
   components/Overlay.tsx  screen-space selection handles, guides, chips, drafts
   components/Canvas.tsx   pointer/keyboard gestures, viewport, inline editing
-  components/Dock.tsx     floating FAB ↔ docked rail, quick add, shape flyout
+  components/Dock.tsx     floating FAB ↔ free rail, presets, shape flyout
   components/SettingsModal.tsx
   components/{TopBar,ZoomPill,BrushBar,ArrowBar}.tsx
 ```

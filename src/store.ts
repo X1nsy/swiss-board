@@ -26,11 +26,11 @@ export const DEFAULT_SETTINGS: Settings = {
 }
 
 export const DEFAULT_UI: Ui = {
-  arrowMode: 'curved',
+  arrowMode: 'free',
   arrowStyle: { width: 3, head: 18, dashed: false, double: false },
-  brushSize: 16,
-  brushAngle: 45,
-  brushColor: '#d92626',
+  brushSize: 4,
+  brushKind: 'pen',
+  brushColor: '#111111',
   dock: null,
   dockPos: null,
   zoom: 1,
@@ -58,7 +58,8 @@ interface BoardState {
   loadSample: () => void
 }
 
-const ARROW_MODES = ['curved', 'ortho', 'straight'] as const
+const ARROW_MODES = ['free', 'curved', 'ortho', 'straight'] as const
+const INK_KINDS = ['pen', 'highlighter'] as const
 
 function normalizeDoc(doc: Doc): Doc {
   return {
@@ -67,12 +68,20 @@ function normalizeDoc(doc: Doc): Doc {
       .filter((arrow) => Array.isArray(arrow.points) && arrow.points.length >= 2)
       .map((arrow) => ({
         ...arrow,
-        mode: ARROW_MODES.includes(arrow.mode as (typeof ARROW_MODES)[number]) ? arrow.mode : 'curved',
+        mode: ARROW_MODES.includes(arrow.mode as (typeof ARROW_MODES)[number]) ? arrow.mode : 'free',
         width: clamp(Number(arrow.width) || 3, 2, 8),
         head: clamp(Number(arrow.head) || 18, 10, 30),
         dashed: Boolean(arrow.dashed),
         double: Boolean(arrow.double),
         label: typeof arrow.label === 'string' ? arrow.label : '',
+      })),
+    strokes: (Array.isArray(doc.strokes) ? doc.strokes : [])
+      .filter((stroke) => Array.isArray(stroke.points) && stroke.points.length >= 1)
+      .map((stroke) => ({
+        ...stroke,
+        size: clamp(Number(stroke.size) || 4, 1, 48),
+        kind: INK_KINDS.includes(stroke.kind as (typeof INK_KINDS)[number]) ? stroke.kind : 'pen',
+        color: typeof stroke.color === 'string' ? stroke.color : '#111111',
       })),
   }
 }

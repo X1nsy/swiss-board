@@ -17,7 +17,7 @@ import {
   snapPointToBoard,
   snapValue,
 } from './geometry'
-import { brushPath, thinPoints } from './brush'
+import { inkPath, thinPoints } from './brush'
 import type { Doc, Settings } from '../types'
 
 const settings: Settings = {
@@ -200,6 +200,28 @@ describe('arrow routing', () => {
     expect(arrowStartAngle(points, 'straight')).toBeCloseTo(Math.PI)
     expect(arrowStartHeadPath(points, 'straight')).not.toBe('')
   })
+
+  it('traces a freehand route through every pointer sample', () => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 20, y: 10 },
+      { x: 40, y: 0 },
+      { x: 60, y: 20 },
+    ]
+    const d = arrowPath(points, 'free')
+    expect(d.startsWith('M 0 0')).toBe(true)
+    expect(d).toContain('Q')
+    expect(d).not.toContain('C')
+    expect(arrowEndAngle(points, 'free')).toBeCloseTo(Math.atan2(20, 20))
+    expect(arrowLength(points, 'free')).toBeGreaterThan(60)
+  })
+
+  it('handles a degenerate freehand draft', () => {
+    const point = { x: 12, y: 8 }
+    expect(arrowPath([point], 'free')).toBe('')
+    expect(arrowEndAngle([point], 'free')).toBe(0)
+    expect(arrowHeadPath([point], 'free')).toBe('')
+  })
 })
 
 describe('arrow snapping', () => {
@@ -225,23 +247,27 @@ describe('arrow snapping', () => {
   })
 })
 
-describe('calligraphy brush', () => {
-  it('closes the swept nib shape', () => {
-    const d = brushPath(
+describe('technical ink', () => {
+  it('smooths a sampled stroke with quadratics', () => {
+    const d = inkPath(
       [
         { x: 0, y: 0 },
         { x: 40, y: 10 },
         { x: 80, y: 0 },
       ],
-      16,
-      45,
+      'pen',
     )
-    expect(d.startsWith('M')).toBe(true)
-    expect(d.trim().endsWith('Z')).toBe(true)
+    expect(d.startsWith('M 0 0')).toBe(true)
+    expect(d).toContain('Q')
+    expect(d.endsWith('L 80 0')).toBe(true)
+  })
+
+  it('draws a line between two points', () => {
+    expect(inkPath([{ x: 0, y: 0 }, { x: 20, y: 10 }], 'pen')).toBe('M 0 0 L 20 10')
   })
 
   it('renders a dot for a single point', () => {
-    expect(brushPath([{ x: 10, y: 10 }], 12, 0)).toContain('a 6 6')
+    expect(inkPath([{ x: 10, y: 10 }], 'highlighter')).toBe('M 10 10 l 0.01 0')
   })
 
   it('thins dense pointer samples while keeping the endpoint', () => {

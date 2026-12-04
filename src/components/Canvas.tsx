@@ -6,6 +6,7 @@ import {
   MAX_ZOOM,
   MIN_ZOOM,
   alignSnap,
+  arrowLength,
   arrowMidpoint,
   boundsOfPoints,
   clamp,
@@ -24,7 +25,7 @@ import { Overlay, type HandleId } from './Overlay'
 type Gesture =
   | { kind: 'pan'; client: Point; pan: Point }
   | { kind: 'draw'; tool: ShapeKind; start: Point }
-  | { kind: 'arrowDrag'; start: Point }
+  | { kind: 'arrowDrag'; start: Point; points: Point[] }
   | { kind: 'arrowPoint'; id: string; index: number }
   | { kind: 'brush' }
   | { kind: 'marquee'; start: Point }
@@ -369,10 +370,10 @@ export function Canvas({ sceneRef }: CanvasProps) {
     if (state.tool === 'arrow') {
       const start = snapArrowPoint(point)
       setSnapPoint(start.target ? start.point : null)
-      gestureRef.current = { kind: 'arrowDrag', start: start.point }
+      gestureRef.current = { kind: 'arrowDrag', start: start.point, points: [start.point] }
       setDraft({
         kind: 'arrow',
-        points: [start.point, start.point],
+        points: [start.point],
         mode: state.ui.arrowMode,
         ...state.ui.arrowStyle,
       })
@@ -380,12 +381,14 @@ export function Canvas({ sceneRef }: CanvasProps) {
     }
 
     if (state.tool === 'brush') {
+      const ink = state.ui.brushKind
+      const size = clamp(state.ui.brushSize, ink === 'highlighter' ? 12 : 1, ink === 'highlighter' ? 48 : 12)
       gestureRef.current = { kind: 'brush' }
       setDraft({
         kind: 'brush',
         points: [point],
-        size: state.ui.brushSize,
-        angle: state.ui.brushAngle,
+        size,
+        ink,
         color: state.ui.brushColor,
       })
       return
@@ -482,14 +485,25 @@ export function Canvas({ sceneRef }: CanvasProps) {
     }
 
     if (gesture.kind === 'arrowDrag') {
-      const snapped = snapArrowPoint(point)
-      setSnapPoint(snapped.target ? snapped.point : null)
-      setDraft({
-        kind: 'arrow',
-        points: [gesture.start, snapped.point],
-        mode: state.ui.arrowMode,
-        ...state.ui.arrowStyle,
-      })
+      if (state.ui.arrowMode === 'free') {
+        const points = thinPoints([...gesture.points, point], 2 / state.ui.zoom)
+        gesture.points = points
+        setDraft({
+          kind: 'arrow',
+          points,
+          mode: state.ui.arrowMode,
+          ...state.ui.arrowStyle,
+        })
+      } else {
+        const snapped = snapArrowPoint(point)
+        setSnapPoint(snapped.target ? snapped.point : null)
+        setDraft({
+          kind: 'arrow',
+          points: [gesture.start, snapped.point],
+          mode: state.ui.arrowMode,
+          ...state.ui.arrowStyle,
+        })
+      }
       return
     }
 
@@ -597,8 +611,16 @@ export function Canvas({ sceneRef }: CanvasProps) {
     if (gesture.kind === 'arrowDrag') {
       const end = snapArrowPoint(worldAt(event.clientX, event.clientY)).point
       const distance = Math.hypot(end.x - gesture.start.x, end.y - gesture.start.y)
-      if (distance > 8) {
-        commitArrow([gesture.start, end])
+      const travelled =
+        state.ui.arrowMode === 'free'
+          ? arrowLength([...gesture.points, end], 'free')
+          : distance
+      if (travelled > 8) {
+        const points =
+          state.ui.arrowMode === 'free'
+            ? thinPoints([...gesture.points, end], 1.5 / state.ui.zoom)
+            : [gesture.start, end]
+        commitArrow(points)
       } else {
         setArrowDraft([gesture.start])
         setArrowHover(gesture.start)
@@ -613,7 +635,7 @@ export function Canvas({ sceneRef }: CanvasProps) {
             id: uid('stroke'),
             points: current.points,
             size: current.size,
-            angle: current.angle,
+            kind: current.ink,
             color: current.color,
           },
         ]
@@ -785,6 +807,17 @@ export function Canvas({ sceneRef }: CanvasProps) {
             backgroundPosition: `${ui.pan.x}px ${ui.pan.y}px`,
           }
 
+  const labelEditorWidth = editingLabel
+    ? Math.max(
+        96,
+        Math.min(
+          window.innerWidth - 16,
+          Math.max(140, editingLabel.text.length * editingLabel.size * 0.62 * ui.zoom + 24),
+        ),
+      )
+    : 0
+  const labelEditorHeight = editingLabel ? Math.max(24, editingLabel.size * ui.zoom * 1.35) : 0
+
   return (
     <div
       ref={containerRef}
@@ -825,7 +858,7 @@ export function Canvas({ sceneRef }: CanvasProps) {
       />
 
       {arrowDraft ? (
-        <div className="pointer-events-none absolute left-1/2 top-5 -translate-x-1/2 rounded-full border border-[var(--surface-border)] bg-[var(--surface-ui)] px-3 py-1.5 text-[11px] font-medium tracking-[0.04em] text-[var(--text-muted)] shadow-[0_4px_14px_rgb(0_0_0_/_0.1)]">
+        <div className="pointer-events-none absolute left-1/2 top-5 z-20 -translate-x-1/2 border-2 border-[var(--surface-border)] bg-[var(--surface-ui)] px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--text-muted)]">
           Click to add points · Enter to finish · Esc to cancel
         </div>
       ) : null}
@@ -844,7 +877,7 @@ export function Canvas({ sceneRef }: CanvasProps) {
           }}
           onPointerDown={(e) => e.stopPropagation()}
           spellCheck={false}
-          className="absolute resize-none overflow-hidden border-0 bg-transparent text-center font-medium uppercase tracking-[0.02em] outline-none"
+          className="absolute z-20 resize-none overflow-hidden border-2 border-[var(--accent-primary)] bg-[var(--surface-ui)] text-center font-bold uppercase tracking-[0.04em] outline-none"
           style={{
             left: editingShape.x * ui.zoom + ui.pan.x + 6,
             top: editingShape.y * ui.zoom + ui.pan.y + 6,
@@ -876,16 +909,21 @@ export function Canvas({ sceneRef }: CanvasProps) {
           }}
           onPointerDown={(e) => e.stopPropagation()}
           spellCheck={false}
-          className="absolute resize-none overflow-hidden border-0 bg-transparent font-medium outline-none"
+          className="absolute z-20 resize-none overflow-hidden border-2 border-[var(--accent-primary)] bg-[var(--surface-ui)] px-1 font-semibold outline-none"
           style={{
-            left: editingLabel.x * ui.zoom + ui.pan.x - 3,
-            top: editingLabel.y * ui.zoom + ui.pan.y - editingLabel.size * ui.zoom * 1.15,
-            width: Math.max(140, editingLabel.text.length * editingLabel.size * 0.62 * ui.zoom + 24),
-            height: editingLabel.size * ui.zoom * 1.35,
+            left: clamp(8, editingLabel.x * ui.zoom + ui.pan.x - 3, window.innerWidth - labelEditorWidth - 8),
+            top: clamp(
+              8,
+              editingLabel.y * ui.zoom + ui.pan.y - editingLabel.size * ui.zoom * 1.15,
+              window.innerHeight - labelEditorHeight - 8,
+            ),
+            width: labelEditorWidth,
+            height: labelEditorHeight,
             fontSize: editingLabel.size * ui.zoom,
             color: 'var(--stroke-primary)',
             caretColor: 'var(--accent-primary)',
             lineHeight: 1.15,
+            letterSpacing: '0.01em',
           }}
         />
       ) : null}
@@ -905,10 +943,10 @@ export function Canvas({ sceneRef }: CanvasProps) {
           onPointerDown={(e) => e.stopPropagation()}
           placeholder="ROUTE LABEL"
           spellCheck={false}
-          className="absolute resize-none overflow-hidden rounded-full border border-[var(--accent-primary)] bg-[var(--surface-ui)] px-3 py-1 text-center font-bold uppercase tracking-[0.06em] outline-none placeholder:text-[var(--text-muted)]"
+          className="absolute z-20 resize-none overflow-hidden border-2 border-[var(--accent-primary)] bg-[var(--surface-ui)] px-3 py-1 text-center font-bold uppercase tracking-[0.06em] outline-none placeholder:text-[var(--text-muted)]"
           style={{
             left: Math.max(10, Math.min(window.innerWidth - 200, editingArrowAnchor.x * ui.zoom + ui.pan.x - 90)),
-            top: editingArrowAnchor.y * ui.zoom + ui.pan.y - 42,
+            top: clamp(8, editingArrowAnchor.y * ui.zoom + ui.pan.y - 42, window.innerHeight - 36),
             width: 180,
             height: 28,
             fontSize: clamp(11, 12 * ui.zoom, 18),
@@ -920,13 +958,10 @@ export function Canvas({ sceneRef }: CanvasProps) {
 
       {editingPin ? (
         <div
-          className="absolute z-30 w-[216px] rounded-[12px] border-2 border-[var(--surface-border)] bg-[var(--surface-ui)] p-3 shadow-[var(--ui-shadow-lg)]"
+          className="pop-in absolute z-30 w-[216px] border-2 border-[var(--surface-border)] bg-[var(--surface-ui)] p-3"
           style={{
-            left: Math.min(
-              window.innerWidth - 236,
-              editingPin.x * ui.zoom + ui.pan.x + 20,
-            ),
-            top: Math.max(12, editingPin.y * ui.zoom + ui.pan.y - 40),
+            left: Math.max(8, Math.min(window.innerWidth - 224, editingPin.x * ui.zoom + ui.pan.x + 20)),
+            top: clamp(8, editingPin.y * ui.zoom + ui.pan.y - 40, window.innerHeight - 224),
           }}
           onPointerDown={(e) => e.stopPropagation()}
         >
@@ -944,7 +979,7 @@ export function Canvas({ sceneRef }: CanvasProps) {
                   if (pin) pin.n = Number.isFinite(n) ? n : pin.n
                 })
               }}
-              className="w-16 rounded-[6px] border border-[color-mix(in_srgb,var(--surface-border)_40%,transparent)] bg-[var(--surface-ui-2)] px-2 py-1 text-[12px] outline-none"
+              className="w-16 border border-[color-mix(in_srgb,var(--surface-border)_40%,transparent)] bg-[var(--surface-ui-2)] px-2 py-1 text-[12px] outline-none"
             />
           </label>
           <label className="mb-3 flex items-center gap-2 text-[12px]">
@@ -958,12 +993,12 @@ export function Canvas({ sceneRef }: CanvasProps) {
                   if (pin) pin.label = value
                 })
               }}
-              className="min-w-0 flex-1 rounded-[6px] border border-[color-mix(in_srgb,var(--surface-border)_40%,transparent)] bg-[var(--surface-ui-2)] px-2 py-1 text-[12px] outline-none"
+              className="min-w-0 flex-1 border border-[color-mix(in_srgb,var(--surface-border)_40%,transparent)] bg-[var(--surface-ui-2)] px-2 py-1 text-[12px] outline-none"
             />
           </label>
           <div className="flex justify-between">
             <button
-              className="rounded-[6px] border border-[color-mix(in_srgb,var(--accent-primary)_45%,transparent)] px-2 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--accent-primary)]"
+              className="btn-quiet border border-[color-mix(in_srgb,var(--accent-primary)_45%,transparent)] px-2 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--accent-primary)]"
               onClick={() => {
                 deleteElement(editingPin.id)
                 setEditing(null)
@@ -972,7 +1007,7 @@ export function Canvas({ sceneRef }: CanvasProps) {
               Delete
             </button>
             <button
-              className="rounded-[6px] bg-[var(--accent-primary)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--accent-contrast)]"
+              className="btn-quiet bg-[var(--accent-primary)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--accent-contrast)]"
               onClick={() => setEditing(null)}
             >
               Done
