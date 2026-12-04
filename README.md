@@ -36,7 +36,7 @@ npm run preview    # serve the production build
 - **Ink** — a solid technical pen (1–12 px) and a translucent highlighter (12–48 px) share
   one tool, with theme-aware ink swatches and a custom colour picker.
 - **Position pins** — auto-numbered badges; double-click to edit number and role.
-- **Text labels**, eraser, multi-select with Shift, marquee selection.
+- **Text labels**, drag eraser for continuous removal, multi-select with Shift, marquee selection.
 - **History** — Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z (or Ctrl + Y).
 - **Six themes** — Minimal Swiss, Dark Mode, Blueprint, Cyberpunk, Vellum Draft, Sage
   Botanical. Everything — canvas, grid, strokes, arrows, toolbars — switches instantly.

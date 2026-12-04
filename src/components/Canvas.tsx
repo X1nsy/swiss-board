@@ -28,6 +28,7 @@ type Gesture =
   | { kind: 'arrowDrag'; start: Point; points: Point[] }
   | { kind: 'arrowPoint'; id: string; index: number }
   | { kind: 'text'; start: Point }
+  | { kind: 'erase' }
   | { kind: 'brush' }
   | { kind: 'marquee'; start: Point }
   | { kind: 'move'; start: Point; base: Doc; ids: string[] }
@@ -55,6 +56,7 @@ export function Canvas({ sceneRef }: CanvasProps) {
   const pointersRef = useRef(new Map<number, Point>())
   const pinchRef = useRef<{ dist: number; zoom: number; anchor: Point } | null>(null)
   const draftRef = useRef<Draft | null>(null)
+  const eraseRef = useRef<{ begun: boolean; removed: Set<string>; last: Point } | null>(null)
   const labelEditorRef = useRef<HTMLTextAreaElement>(null)
   const labelOpenedAtRef = useRef(0)
 
@@ -140,6 +142,83 @@ export function Canvas({ sceneRef }: CanvasProps) {
     })
     state.setSelection(state.selection.filter((s) => s !== id))
   }, [])
+
+  const eraseIds = useCallback((ids: string[]) => {
+    const erase = eraseRef.current
+    if (!erase) return
+    const fresh = [...new Set(ids)].filter((id) => !erase.removed.has(id))
+    if (!fresh.length) return
+    const state = useBoard.getState()
+    if (!erase.begun) {
+      state.begin()
+      erase.begun = true
+    }
+    for (const id of fresh) erase.removed.add(id)
+    state.update((d) => {
+      d.shapes = d.shapes.filter((s) => !fresh.includes(s.id))
+      d.arrows = d.arrows.filter((a) => !fresh.includes(a.id))
+      d.pins = d.pins.filter((p) => !fresh.includes(p.id))
+      d.strokes = d.strokes.filter((s) => !fresh.includes(s.id))
+      d.labels = d.labels.filter((l) => !fresh.includes(l.id))
+    })
+    state.setSelection(state.selection.filter((id) => !fresh.includes(id)))
+  }, [])
+
+  const eraseAtScreen = useCallback(
+    (x: number, y: number) => {
+      const node = document
+        .elementsFromPoint(x, y)
+        .map((el) => el.closest('[data-id]'))
+        .find((el): el is Element => Boolean(el?.closest('.scene-svg')))
+      const id = node?.getAttribute('data-id')
+      if (id) eraseIds([id])
+    },
+    [eraseIds],
+  )
+
+  const eraseAlong = useCallback(
+    (from: Point, to: Point) => {
+      const erase = eraseRef.current
+      if (!erase) return
+      const dx = to.x - from.x
+      const dy = to.y - from.y
+      const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 6))
+      const ids: string[] = []
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps
+        const node = document
+          .elementsFromPoint(from.x + dx * t, from.y + dy * t)
+          .map((el) => el.closest('[data-id]'))
+          .find((el): el is Element => Boolean(el?.closest('.scene-svg')))
+        const id = node?.getAttribute('data-id')
+        if (id) ids.push(id)
+      }
+      erase.last = to
+      eraseIds(ids)
+    },
+    [eraseIds],
+  )
+
+  const beginErase = useCallback(
+    (event: ReactPointerEvent, id?: string) => {
+      const state = useBoard.getState()
+      state.setSelection([])
+      eraseRef.current = {
+        begun: false,
+        removed: new Set(),
+        last: { x: event.clientX, y: event.clientY },
+      }
+      gestureRef.current = { kind: 'erase' }
+      try {
+        containerRef.current?.setPointerCapture(event.pointerId)
+      } catch {
+        /* synthetic pointers cannot be captured */
+      }
+      if (id) eraseIds([id])
+      else eraseAtScreen(event.clientX, event.clientY)
+    },
+    [eraseAtScreen, eraseIds],
+  )
 
   const deleteSelection = useCallback(() => {
     const state = useBoard.getState()
@@ -242,7 +321,7 @@ export function Canvas({ sceneRef }: CanvasProps) {
       if (event.button !== 0) return
       if (state.tool === 'eraser') {
         event.preventDefault()
-        deleteElement(id)
+        beginErase(event, id)
         return
       }
       if (state.tool !== 'select') return
@@ -261,7 +340,7 @@ export function Canvas({ sceneRef }: CanvasProps) {
       }
       beginMove(event, next)
     },
-    [beginMove, deleteElement],
+    [beginErase, beginMove],
   )
 
   const onElementDoubleClick = useCallback((id: string) => {
@@ -448,7 +527,7 @@ export function Canvas({ sceneRef }: CanvasProps) {
     }
 
     if (state.tool === 'eraser') {
-      state.setSelection([])
+      beginErase(event)
     }
   }
 
@@ -488,6 +567,13 @@ export function Canvas({ sceneRef }: CanvasProps) {
 
     const gesture = gestureRef.current
     if (!gesture) return
+
+    if (gesture.kind === 'erase') {
+      const erase = eraseRef.current
+      if (erase) eraseAlong(erase.last, { x: event.clientX, y: event.clientY })
+      return
+    }
+
     const point = worldAt(event.clientX, event.clientY)
 
     if (gesture.kind === 'pan') {
@@ -632,6 +718,17 @@ export function Canvas({ sceneRef }: CanvasProps) {
     setSnapPoint(null)
     setPanning(false)
     if (!gesture) return
+
+    if (gesture.kind === 'erase') {
+      eraseRef.current = null
+      try {
+        containerRef.current?.releasePointerCapture(event.pointerId)
+      } catch {
+        /* capture may already be gone */
+      }
+      setDraft(null)
+      return
+    }
 
     const state = useBoard.getState()
     const current = draftRef.current
@@ -865,6 +962,11 @@ export function Canvas({ sceneRef }: CanvasProps) {
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       onPointerLeave={() => {
+        if (gestureRef.current?.kind === 'erase') {
+          gestureRef.current = null
+          eraseRef.current = null
+          setDraft(null)
+        }
         setArrowHover(null)
         setSnapPoint(null)
       }}

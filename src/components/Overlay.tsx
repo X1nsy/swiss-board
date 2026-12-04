@@ -2,10 +2,12 @@ import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { ArrowMode, Doc, Draft, Settings, Viewport } from '../types'
 import type { Guide } from '../lib/geometry'
 import {
+  arrowEndStub,
   arrowHeadPath,
   arrowLengthChips,
   arrowPath,
   arrowStartHeadPath,
+  arrowStartStub,
   dimensionChips,
   elementBounds,
   formatDims,
@@ -140,7 +142,7 @@ export function Overlay({
         ) : null}
 
         {draftArrow && hasArrowSpan(draftArrow.points) ? (
-          <g>
+          <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
             <path
               d={arrowPath(draftArrow.points, draftArrow.mode as ArrowMode)}
               fill="none"
@@ -150,6 +152,30 @@ export function Overlay({
               strokeLinecap="round"
               strokeLinejoin="round"
             />
+            <path
+              d={arrowEndStub(
+                draftArrow.points,
+                draftArrow.mode as ArrowMode,
+                Math.min(draftArrow.head ?? 12, 16) * 1.2,
+              )}
+              fill="none"
+              stroke="var(--accent-primary)"
+              strokeWidth={draftArrow.width ?? 2.5}
+              strokeLinecap="round"
+            />
+            {draftArrow.double ? (
+              <path
+                d={arrowStartStub(
+                  draftArrow.points,
+                  draftArrow.mode as ArrowMode,
+                  Math.min(draftArrow.head ?? 12, 16) * 1.2,
+                )}
+                fill="none"
+                stroke="var(--accent-primary)"
+                strokeWidth={draftArrow.width ?? 2.5}
+                strokeLinecap="round"
+              />
+            ) : null}
             <path
               d={arrowHeadPath(draftArrow.points, draftArrow.mode as ArrowMode, Math.min(draftArrow.head ?? 12, 16))}
               fill="var(--accent-primary)"

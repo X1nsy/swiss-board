@@ -331,6 +331,29 @@ export function arrowStartHeadPath(points: Point[], mode: ArrowMode, size = 18):
   return arrowHeadAt(dedupePoints(points)[0], angle, size)
 }
 
+function arrowStubAt(tip: Point, angle: number, length: number): string {
+  if (!(length > 0)) return ''
+  const dx = Math.cos(angle) * length
+  const dy = Math.sin(angle) * length
+  return `M ${round(tip.x - dx)} ${round(tip.y - dy)} L ${round(tip.x)} ${round(tip.y)}`
+}
+
+/** Solid terminal segment under a dashed arrowhead so the shaft always meets the head. */
+export function arrowEndStub(points: Point[], mode: ArrowMode, length: number): string {
+  const route = routePoints(points, mode)
+  if (route.length < 2) return ''
+  const total = arrowLength(points, mode)
+  return arrowStubAt(route[route.length - 1], arrowEndAngle(points, mode), Math.min(length, total))
+}
+
+/** Solid leading segment under a dashed start arrowhead. */
+export function arrowStartStub(points: Point[], mode: ArrowMode, length: number): string {
+  const angle = arrowStartAngle(points, mode)
+  if (angle === null) return ''
+  const total = arrowLength(points, mode)
+  return arrowStubAt(dedupePoints(points)[0], angle, Math.min(length, total))
+}
+
 function polylineLength(points: Point[]) {
   let total = 0
   for (let i = 1; i < points.length; i++) total += dist(points[i - 1], points[i])

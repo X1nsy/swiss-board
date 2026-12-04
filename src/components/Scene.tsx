@@ -1,6 +1,6 @@
 import type { PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react'
 import type { Arrow, Doc, Label, Pin, Point, Shape, Stroke, Tool } from '../types'
-import { PIN_RADIUS, arrowHeadPath, arrowMidpoint, arrowPath, arrowStartHeadPath, shapeLabelSize } from '../lib/geometry'
+import { PIN_RADIUS, arrowEndStub, arrowHeadPath, arrowMidpoint, arrowPath, arrowStartHeadPath, arrowStartStub, shapeLabelSize } from '../lib/geometry'
 import { inkPath } from '../lib/brush'
 
 interface SceneProps {
@@ -148,6 +148,24 @@ function ArrowNode({
         strokeLinejoin="round"
         strokeDasharray={arrow.dashed ? `${width * 3.4} ${width * 2.4}` : undefined}
       />
+      {arrow.dashed ? (
+        <path
+          d={arrowEndStub(arrow.points, arrow.mode, head * 1.2)}
+          fill="none"
+          stroke="var(--accent-primary)"
+          strokeWidth={width}
+          strokeLinecap="round"
+        />
+      ) : null}
+      {arrow.dashed && arrow.double ? (
+        <path
+          d={arrowStartStub(arrow.points, arrow.mode, head * 1.2)}
+          fill="none"
+          stroke="var(--accent-primary)"
+          strokeWidth={width}
+          strokeLinecap="round"
+        />
+      ) : null}
       <path d={arrowHeadPath(arrow.points, arrow.mode, head)} fill="var(--accent-primary)" />
       {arrow.double ? (
         <path d={arrowStartHeadPath(arrow.points, arrow.mode, head)} fill="var(--accent-primary)" />

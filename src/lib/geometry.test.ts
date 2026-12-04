@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 import {
   alignSnap,
   arrowEndAngle,
+  arrowEndStub,
   arrowHeadPath,
   arrowLength,
   arrowMidpoint,
   arrowPath,
   arrowStartAngle,
   arrowStartHeadPath,
+  arrowStartStub,
   contentBounds,
   dimensionChips,
   formatDims,
@@ -221,6 +223,29 @@ describe('arrow routing', () => {
     expect(arrowPath([point], 'free')).toBe('')
     expect(arrowEndAngle([point], 'free')).toBe(0)
     expect(arrowHeadPath([point], 'free')).toBe('')
+  })
+
+  it('keeps every arrowhead tip on the route endpoint', () => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+    ]
+    for (const mode of ['free', 'curved', 'straight', 'ortho'] as const) {
+      const tip = arrowHeadPath(points, mode).match(/^M ([\d.-]+) ([\d.-]+)/)
+      expect(tip?.[1]).toBe('100')
+      expect(tip?.[2]).toBe('0')
+    }
+  })
+
+  it('builds solid stubs that meet dashed arrowheads', () => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+    ]
+    expect(arrowEndStub(points, 'straight', 18)).toBe('M 82 0 L 100 0')
+    expect(arrowStartStub(points, 'straight', 18)).toBe('M 18 0 L 0 0')
+    expect(arrowEndStub([{ x: 0, y: 0 }, { x: 10, y: 0 }], 'free', 18)).toBe('M 0 0 L 10 0')
+    expect(arrowEndStub([{ x: 4, y: 4 }], 'free', 18)).toBe('')
   })
 })
 

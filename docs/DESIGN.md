@@ -22,7 +22,8 @@ printed plan.
    The rail is freely draggable and stays where released. Releasing within 24 px of a side
    docks it vertically; releasing in the lower centre docks it as a horizontal bottom bar.
 4. **Direct manipulation.** Eight resize handles, live dimensions while dragging, alignment
-   guides, double-click to name, freehand arrow tracing and click-to-add waypoints.
+   guides, double-click to name, freehand arrow tracing, click-to-add waypoints, and a drag
+   eraser that keeps removing elements under the pointer until release.
 5. **Exports are first-class.** Export equals what is on the board, with the theme's grid
    and measurements, cropped to content with generous padding.
 
@@ -30,13 +31,16 @@ printed plan.
 
 - Scene elements are SVG in world coordinates, wrapped in a single
   `transform="translate(pan) scale(zoom)"` group.
-- Overlays (selection, handles, guides, chips, drafts) render in screen coordinates so their
-  stroke weight and type size stay constant at any zoom.
+- Selection, handles, guides, and chips render in screen coordinates so their stroke weight and
+  type size stay constant at any zoom. Draft shapes, arrows, and ink are transformed into world
+  space so they track the scene while drawing.
 - Ink is a stroked path with round caps and joins. The pen is solid at the selected width
   (1–12 px); the highlighter uses the same centreline at 0.32 opacity and 12–48 px. Both
   store their own colour, so annotations keep their meaning when the theme changes.
 - Arrows have four route modes. Freehand samples the pointer path, thins and smooths it, and
   ends with a head at the cursor. Curved, 90° and straight use the waypoint route exactly.
+  Dashed arrows draw a solid terminal stub beneath each head so the dash pattern never
+  detaches the head from the shaft.
 - Dimension chips are HTML for crisp text, but exporters re-emit them as SVG in world units,
   with square corners to match the chrome.
 
