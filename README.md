@@ -41,7 +41,8 @@ npm run preview    # serve the production build
 - **Six themes** — Minimal Swiss, Dark Mode, Blueprint, Cyberpunk, Vellum Draft, Sage
   Botanical. Everything — canvas, grid, strokes, arrows, toolbars — switches instantly.
 - **Floating-to-docked toolbar** — click the `+` to open the full rail at that spot, or
-  drag the `+` and release within 24 px of either edge to dock. Drag the rail grip to move it
+  drag the `+` and release within 24 px of either side to dock. Drop it in the lower centre
+  and it snaps into a horizontal bar along the bottom edge. Drag the rail grip to move it
   anywhere; it stays where you drop it. The grip double-click or `×` minimizes it back to a
   FAB at the rail's current position. Presets live in their own rail button.
 - **Export** — auto-cropped PNG (2×) or PDF with the active theme, grid, dimensions, arrow

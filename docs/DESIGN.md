@@ -19,8 +19,8 @@ printed plan.
    inverts ink and paper, press changes colour only, popovers clip/fade, and nothing scales
    or springs. Motion confirms state; it never decorates idle content.
 3. **The toolbar follows the pointer.** Clicking the `+` opens the full rail where it sits.
-   The rail is freely draggable and stays where released; edge docking is an optional
-   convenience within 24 px of a side, never the default.
+   The rail is freely draggable and stays where released. Releasing within 24 px of a side
+   docks it vertically; releasing in the lower centre docks it as a horizontal bottom bar.
 4. **Direct manipulation.** Eight resize handles, live dimensions while dragging, alignment
    guides, double-click to name, freehand arrow tracing and click-to-add waypoints.
 5. **Exports are first-class.** Export equals what is on the board, with the theme's grid

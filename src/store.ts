@@ -31,6 +31,7 @@ export const DEFAULT_UI: Ui = {
   brushSize: 4,
   brushKind: 'pen',
   brushColor: '#111111',
+  uiVersion: 2,
   dock: null,
   dockPos: null,
   zoom: 1,
@@ -86,6 +87,17 @@ function normalizeDoc(doc: Doc): Doc {
   }
 }
 
+export function migrateUi(savedUi?: Partial<Ui>): Ui {
+  const savedVersion = Number(savedUi?.uiVersion ?? 1)
+  return {
+    ...DEFAULT_UI,
+    ...savedUi,
+    arrowMode: savedVersion < 2 ? 'free' : (savedUi?.arrowMode ?? DEFAULT_UI.arrowMode),
+    uiVersion: 2,
+    arrowStyle: { ...DEFAULT_UI.arrowStyle, ...(savedUi?.arrowStyle ?? {}) },
+  }
+}
+
 function hydrate() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -98,15 +110,10 @@ function hydrate() {
     doc.pins = Array.isArray(doc.pins) ? doc.pins : []
     doc.strokes = Array.isArray(doc.strokes) ? doc.strokes : []
     doc.labels = Array.isArray(doc.labels) ? doc.labels : []
-    const savedUi = parsed.ui ?? DEFAULT_UI
     return {
       doc: normalizeDoc(doc),
       settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
-      ui: {
-        ...DEFAULT_UI,
-        ...savedUi,
-        arrowStyle: { ...DEFAULT_UI.arrowStyle, ...(savedUi.arrowStyle ?? {}) },
-      },
+      ui: migrateUi(parsed.ui),
     }
   } catch {
     return null

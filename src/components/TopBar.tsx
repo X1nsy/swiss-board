@@ -27,7 +27,7 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
           onClick={onOpenSettings}
           aria-label="Open settings"
           title="Settings"
-          className="ui-pill h-11 px-4 transition-colors duration-[120ms] hover:bg-[var(--text-primary)] hover:text-[var(--surface-ui)] active:bg-[var(--accent-primary)] active:text-[var(--accent-contrast)]"
+          className="settings-pill"
         >
           <Ellipsis size={20} strokeWidth={2.2} />
         </button>

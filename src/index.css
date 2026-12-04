@@ -194,12 +194,63 @@ svg text {
   box-shadow: none;
 }
 
+.settings-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--surface-border);
+  background: var(--surface-ui);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition:
+    background-color var(--motion),
+    color var(--motion),
+    border-color var(--motion);
+}
+
+.settings-pill:hover {
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+  color: var(--surface-ui);
+}
+
+.settings-pill:active {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-contrast);
+}
+
 .rail {
   border-radius: 0;
   border: 2px solid var(--surface-border);
   background: var(--surface-ui);
   box-shadow: none;
   padding: 6px;
+}
+
+.rail[data-dock="bottom"] {
+  padding: 4px;
+  max-width: calc(100vw - 24px);
+}
+
+@media (max-width: 640px) {
+  .rail[data-dock="bottom"] .rail-btn {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+@media (max-width: 360px) {
+  .rail[data-dock="bottom"] .rail-btn {
+    width: 28px;
+    height: 32px;
+  }
+
+  .rail[data-dock="bottom"] > button[aria-label="Drag toolbar"] {
+    width: 18px;
+  }
 }
 
 .rail-btn {

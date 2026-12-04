@@ -15,7 +15,7 @@ export type Units = 'px' | 'ft' | 'm'
 export type ThemeId = 'minimal' | 'dark' | 'blueprint' | 'cyberpunk' | 'vellum' | 'sage'
 export type ShapeKind = 'rect' | 'circle' | 'door' | 'wall'
 export type ArrowMode = 'free' | 'curved' | 'ortho' | 'straight'
-export type DockSide = 'left' | 'right' | 'free' | null
+export type DockSide = 'left' | 'right' | 'bottom' | 'free' | null
 export type InkKind = 'pen' | 'highlighter'
 
 export interface ArrowStyle {
@@ -104,6 +104,7 @@ export interface Ui {
   brushSize: number
   brushKind: InkKind
   brushColor: string
+  uiVersion: number
   dock: DockSide
   dockPos: Point | null
   zoom: number

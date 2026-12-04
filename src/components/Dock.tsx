@@ -5,6 +5,7 @@ import {
   Circle,
   DoorOpen,
   Eraser,
+  GripHorizontal,
   GripVertical,
   LayoutGrid,
   MapPin,
@@ -45,7 +46,7 @@ const RAIL_W = 60
 const RAIL_EST_H = 472
 const EDGE_MAGNET = 24
 
-type Edge = 'left' | 'right'
+type SnapTarget = 'left' | 'right' | 'bottom'
 
 type Drag = {
   kind: 'fab' | 'grip'
@@ -85,9 +86,10 @@ export function Dock() {
     return window.innerHeight / 2
   })
   const [railH, setRailH] = useState(RAIL_EST_H)
+  const [railW, setRailW] = useState(RAIL_W)
   const [open, setOpen] = useState(false)
   const [shapeMenu, setShapeMenu] = useState(false)
-  const [snapSide, setSnapSide] = useState<Edge | null>(null)
+  const [snapTarget, setSnapTarget] = useState<SnapTarget | null>(null)
   const [dragging, setDragging] = useState(false)
 
   const dragRef = useRef<Drag | null>(null)
@@ -99,7 +101,10 @@ export function Dock() {
     if (!dock) return
     const el = railRef.current
     if (!el) return
-    const measure = () => setRailH(el.offsetHeight)
+    const measure = () => {
+      setRailH(el.offsetHeight)
+      setRailW(el.offsetWidth)
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(el)
@@ -153,8 +158,23 @@ export function Dock() {
     setShapeMenu(false)
   }, [fab, railH, setUi])
 
+  const bottomZone = useCallback((x: number, y: number) => {
+    const w = window.innerWidth
+    const h = window.innerHeight
+    return y > h * 0.45 && Math.abs(x - w / 2) < Math.min(260, w * 0.42)
+  }, [])
+
+  const dockBottom = useCallback(() => {
+    setUi({
+      dock: 'bottom',
+      dockPos: { x: window.innerWidth / 2, y: window.innerHeight },
+    })
+    setOpen(false)
+    setShapeMenu(false)
+  }, [setUi])
+
   const dockEdge = useCallback(
-    (side: Edge, centerY: number) => {
+    (side: 'left' | 'right', centerY: number) => {
       const height = railRef.current?.offsetHeight ?? railH
       const y = clamp(
         centerY,
@@ -175,20 +195,33 @@ export function Dock() {
   const minimize = useCallback(() => {
     const rect = railRef.current?.getBoundingClientRect()
     const next = rect
-      ? {
-          x: clamp(rect.left, 8, Math.max(8, window.innerWidth - FAB_SIZE - 8)),
-          y: clamp(
-            rect.top + rect.height / 2 - FAB_SIZE / 2,
-            8,
-            Math.max(8, window.innerHeight - FAB_SIZE - 8),
-          ),
-        }
+      ? dock === 'bottom'
+        ? {
+            x: clamp(
+              rect.left + rect.width / 2 - FAB_SIZE / 2,
+              8,
+              Math.max(8, window.innerWidth - FAB_SIZE - 8),
+            ),
+            y: clamp(
+              rect.top - FAB_SIZE - 8,
+              8,
+              Math.max(8, window.innerHeight - FAB_SIZE - 8),
+            ),
+          }
+        : {
+            x: clamp(rect.left, 8, Math.max(8, window.innerWidth - FAB_SIZE - 8)),
+            y: clamp(
+              rect.top + rect.height / 2 - FAB_SIZE / 2,
+              8,
+              Math.max(8, window.innerHeight - FAB_SIZE - 8),
+            ),
+          }
       : fab
     setFab(next)
     setUi({ dock: null, dockPos: next })
     setOpen(false)
     setShapeMenu(false)
-  }, [fab, setUi])
+  }, [dock, fab, setUi])
 
   const startFabDrag = (event: ReactPointerEvent) => {
     event.preventDefault()
@@ -242,37 +275,62 @@ export function Dock() {
         drag.x = x
         drag.y = y
         setFab({ x, y })
-        setSnapSide(
+        const cx = x + FAB_SIZE / 2
+        const cy = y + FAB_SIZE / 2
+        setSnapTarget(
           x <= EDGE_MAGNET
             ? 'left'
             : window.innerWidth - (x + FAB_SIZE) <= EDGE_MAGNET
               ? 'right'
-              : null,
+              : bottomZone(cx, cy)
+                ? 'bottom'
+                : null,
         )
         return
       }
 
       if (useBoard.getState().ui.dock !== 'free') {
+        if (useBoard.getState().ui.dock === 'bottom') {
+          const nx = clamp(event.clientX - RAIL_W / 2, 8, Math.max(8, window.innerWidth - RAIL_W - 8))
+          const ny = clamp(
+            event.clientY - 22,
+            8,
+            Math.max(8, window.innerHeight - RAIL_EST_H - 8),
+          )
+          drag.startX = event.clientX
+          drag.startY = event.clientY
+          drag.originX = nx
+          drag.originY = ny
+          drag.x = nx
+          drag.y = ny
+          setUi({ dock: 'free', dockPos: { x: nx, y: ny } })
+          setRailPos({ x: nx, y: ny })
+          return
+        }
         setUi({ dock: 'free', dockPos: { x: drag.originX, y: drag.originY } })
       }
-      const x = clamp(drag.originX + dx, 8, Math.max(8, window.innerWidth - RAIL_W - 8))
+      const x = clamp(drag.originX + dx, 8, Math.max(8, window.innerWidth - railW - 8))
       const y = clamp(drag.originY + dy, 8, Math.max(8, window.innerHeight - railH - 8))
       drag.x = x
       drag.y = y
       setRailPos({ x, y })
-      setSnapSide(
+      const cx = x + railW / 2
+      const cy = y + railH / 2
+      setSnapTarget(
         x <= EDGE_MAGNET
           ? 'left'
-          : window.innerWidth - (x + RAIL_W) <= EDGE_MAGNET
+          : window.innerWidth - (x + railW) <= EDGE_MAGNET
             ? 'right'
-            : null,
+            : bottomZone(cx, cy)
+              ? 'bottom'
+              : null,
       )
     }
 
     const onUp = () => {
       const drag = dragRef.current
       dragRef.current = null
-      setSnapSide(null)
+      setSnapTarget(null)
       setDragging(false)
       if (!drag) return
       if (!drag.moved) {
@@ -280,23 +338,27 @@ export function Dock() {
         return
       }
 
-      if (drag.kind === 'fab') {
-        if (drag.x <= EDGE_MAGNET) {
-          dockEdge('left', drag.y + FAB_SIZE / 2)
-        } else if (window.innerWidth - (drag.x + FAB_SIZE) <= EDGE_MAGNET) {
-          dockEdge('right', drag.y + FAB_SIZE / 2)
-        } else {
-          setFab({ x: drag.x, y: drag.y })
-          setUi({ dock: null, dockPos: { x: drag.x, y: drag.y } })
-        }
+      const width = drag.kind === 'fab' ? FAB_SIZE : (railRef.current?.offsetWidth ?? railW)
+      const height = drag.kind === 'fab' ? FAB_SIZE : (railRef.current?.offsetHeight ?? railH)
+      const centerX = drag.x + width / 2
+      const centerY = drag.y + height / 2
+
+      if (drag.x <= EDGE_MAGNET) {
+        dockEdge('left', centerY)
+        return
+      }
+      if (window.innerWidth - (drag.x + width) <= EDGE_MAGNET) {
+        dockEdge('right', centerY)
+        return
+      }
+      if (bottomZone(centerX, centerY)) {
+        dockBottom()
         return
       }
 
-      const height = railRef.current?.offsetHeight ?? railH
-      if (drag.x <= EDGE_MAGNET) {
-        dockEdge('left', drag.y + height / 2)
-      } else if (window.innerWidth - (drag.x + RAIL_W) <= EDGE_MAGNET) {
-        dockEdge('right', drag.y + height / 2)
+      if (drag.kind === 'fab') {
+        setFab({ x: drag.x, y: drag.y })
+        setUi({ dock: null, dockPos: { x: drag.x, y: drag.y } })
       } else {
         setRailPos({ x: drag.x, y: drag.y })
         setUi({ dock: 'free', dockPos: { x: drag.x, y: drag.y } })
@@ -311,7 +373,7 @@ export function Dock() {
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
     }
-  }, [dockEdge, openRail, railH, setUi])
+  }, [bottomZone, dockBottom, dockEdge, openRail, railH, railW, setUi])
 
   const insertPreset = (
     kind: 'rect' | 'circle' | 'door' | 'wall' | 'text' | 'pin',
@@ -435,7 +497,8 @@ export function Dock() {
 
   const ShapesIcon = shapeIcon(tool)
   const shapeActive = SHAPE_TOOLS.some((s) => s.id === tool)
-  const railLeft = clamp(railPos.x, 8, Math.max(8, window.innerWidth - RAIL_W - 8))
+  const horizontal = dock === 'bottom'
+  const railLeft = clamp(railPos.x, 8, Math.max(8, window.innerWidth - railW - 8))
   const railTop = clamp(railPos.y, 8, Math.max(8, window.innerHeight - railH - 8))
   const shownAnchorY = clamp(
     anchorY,
@@ -443,31 +506,44 @@ export function Dock() {
     Math.max(railH / 2 + 8, window.innerHeight - railH / 2 - 8),
   )
   const flyoutLeft =
-    dock === 'right' || (dock === 'free' && railLeft + RAIL_W + 252 > window.innerWidth)
+    !horizontal &&
+    (dock === 'right' || (dock === 'free' && railLeft + railW + 252 > window.innerWidth))
+  const separatorClass = horizontal
+    ? 'mx-1 h-8 w-px bg-[var(--hairline)]'
+    : 'my-1 h-px w-8 bg-[var(--hairline)]'
 
   return (
     <div ref={rootRef}>
-      {snapSide ? (
-        <div
-          className="pointer-events-none fixed inset-y-6 z-30 w-[2px] bg-[var(--accent-primary)]"
-          style={{
-            left: snapSide === 'left' ? 6 : undefined,
-            right: snapSide === 'right' ? 6 : undefined,
-          }}
-        />
+      {snapTarget ? (
+        snapTarget === 'bottom' ? (
+          <div className="pointer-events-none fixed bottom-2 left-1/2 z-30 h-[2px] w-[min(420px,60vw)] -translate-x-1/2 bg-[var(--accent-primary)]" />
+        ) : (
+          <div
+            className="pointer-events-none fixed inset-y-6 z-30 w-[2px] bg-[var(--accent-primary)]"
+            style={{
+              left: snapTarget === 'left' ? 6 : undefined,
+              right: snapTarget === 'right' ? 6 : undefined,
+            }}
+          />
+        )
       ) : null}
 
       {dock ? (
         <div
           ref={railRef}
-          className="rail pop-in pointer-events-auto fixed z-40 flex flex-col items-center"
+          className={`rail pop-in pointer-events-auto fixed z-40 flex items-center ${
+            horizontal ? 'max-w-[calc(100vw-24px)] flex-row' : 'flex-col'
+          }`}
+          data-dock={dock}
           data-dragging={dragging}
           style={
-            dock === 'free'
-              ? { left: railLeft, top: railTop }
-              : dock === 'left'
-                ? { left: 14, top: shownAnchorY, transform: 'translateY(-50%)' }
-                : { right: 14, top: shownAnchorY, transform: 'translateY(-50%)' }
+            horizontal
+              ? { left: '50%', bottom: 14, transform: 'translateX(-50%)' }
+              : dock === 'free'
+                ? { left: railLeft, top: railTop }
+                : dock === 'left'
+                  ? { left: 14, top: shownAnchorY, transform: 'translateY(-50%)' }
+                  : { right: 14, top: shownAnchorY, transform: 'translateY(-50%)' }
           }
         >
           <button
@@ -476,12 +552,18 @@ export function Dock() {
             title="Drag to move · double-click to minimize"
             onPointerDown={startGripDrag}
             onDoubleClick={minimize}
-            className="grid h-7 w-full cursor-grab place-items-center text-[var(--text-muted)] transition-colors duration-[120ms] hover:bg-[var(--text-primary)] hover:text-[var(--surface-ui)] active:cursor-grabbing"
+            className={`grid shrink-0 cursor-grab place-items-center text-[var(--text-muted)] transition-colors duration-[120ms] hover:bg-[var(--text-primary)] hover:text-[var(--surface-ui)] active:cursor-grabbing ${
+              horizontal ? 'h-10 w-6' : 'h-7 w-full'
+            }`}
           >
-            <GripVertical size={16} strokeWidth={1.8} />
+            {horizontal ? (
+              <GripHorizontal size={16} strokeWidth={1.8} />
+            ) : (
+              <GripVertical size={16} strokeWidth={1.8} />
+            )}
           </button>
 
-          <div className="my-1 h-px w-8 bg-[var(--hairline)]" />
+          <div className={separatorClass} />
 
           <button
             type="button"
@@ -525,7 +607,7 @@ export function Dock() {
             )
           })}
 
-          <div className="my-1 h-px w-8 bg-[var(--hairline)]" />
+          <div className={separatorClass} />
 
           <button
             type="button"
@@ -539,11 +621,17 @@ export function Dock() {
 
           {shapeMenu ? (
             <div
-              className="absolute top-[74px]"
+              className={`absolute ${
+                horizontal
+                  ? 'bottom-[calc(100%+12px)] left-1/2 -translate-x-1/2'
+                  : 'top-[74px]'
+              }`}
               style={
-                flyoutLeft
-                  ? { right: '100%', marginRight: 12 }
-                  : { left: '100%', marginLeft: 12 }
+                horizontal
+                  ? undefined
+                  : flyoutLeft
+                    ? { right: '100%', marginRight: 12 }
+                    : { left: '100%', marginLeft: 12 }
               }
             >
               {renderShapeMenu()}
@@ -552,11 +640,17 @@ export function Dock() {
 
           {open ? (
             <div
-              className="absolute top-[66px]"
+              className={`absolute ${
+                horizontal
+                  ? 'bottom-[calc(100%+12px)] left-1/2 -translate-x-1/2'
+                  : 'top-[66px]'
+              }`}
               style={
-                flyoutLeft
-                  ? { right: '100%', marginRight: 12 }
-                  : { left: '100%', marginLeft: 12 }
+                horizontal
+                  ? undefined
+                  : flyoutLeft
+                    ? { right: '100%', marginRight: 12 }
+                    : { left: '100%', marginLeft: 12 }
               }
             >
               {renderPresets()}

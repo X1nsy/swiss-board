@@ -18,6 +18,7 @@ const INKS: {
 export function BrushBar() {
   const tool = useBoard((s) => s.tool)
   const ui = useBoard((s) => s.ui)
+  const dock = useBoard((s) => s.ui.dock)
   const themeId = useBoard((s) => s.settings.theme)
   const setUi = useBoard((s) => s.setUi)
   const theme = themeById(themeId)
@@ -46,7 +47,9 @@ export function BrushBar() {
     <div
       role="group"
       aria-label="Ink controls"
-      className="pop-in fixed bottom-4 left-1/2 z-50 w-[min(620px,calc(100vw-24px))] -translate-x-1/2 border-2 border-[var(--surface-border)] bg-[var(--surface-ui)] p-3 max-sm:bottom-20"
+      className={`pop-in fixed left-1/2 z-50 w-[min(620px,calc(100vw-24px))] -translate-x-1/2 border-2 border-[var(--surface-border)] bg-[var(--surface-ui)] p-3 ${
+        dock === 'bottom' ? 'bottom-[88px] max-sm:bottom-[136px]' : 'bottom-4 max-sm:bottom-20'
+      }`}
     >
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <div className="flex items-center gap-2">

@@ -11,6 +11,7 @@ interface ZoomPillProps {
 
 export function ZoomPill({ onReset, onExport, exporting }: ZoomPillProps) {
   const zoom = useBoard((s) => s.ui.zoom)
+  const dock = useBoard((s) => s.ui.dock)
   const themeId = useBoard((s) => s.settings.theme)
   const setSettings = useBoard((s) => s.setSettings)
   const [exportOpen, setExportOpen] = useState(false)
@@ -34,7 +35,10 @@ export function ZoomPill({ onReset, onExport, exporting }: ZoomPillProps) {
   }
 
   return (
-    <div ref={rootRef} className="fixed bottom-4 right-4 z-30">
+    <div
+      ref={rootRef}
+      className={`fixed right-4 z-30 ${dock === 'bottom' ? 'bottom-4 max-sm:bottom-[84px]' : 'bottom-4'}`}
+    >
       <div className="ui-pill">
         <span className="num px-2 text-[12px] font-bold tracking-[0.02em]" aria-live="polite">
           {Math.round(zoom * 100)}%

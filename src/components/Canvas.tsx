@@ -27,6 +27,7 @@ type Gesture =
   | { kind: 'draw'; tool: ShapeKind; start: Point }
   | { kind: 'arrowDrag'; start: Point; points: Point[] }
   | { kind: 'arrowPoint'; id: string; index: number }
+  | { kind: 'text'; start: Point }
   | { kind: 'brush' }
   | { kind: 'marquee'; start: Point }
   | { kind: 'move'; start: Point; base: Doc; ids: string[] }
@@ -54,6 +55,8 @@ export function Canvas({ sceneRef }: CanvasProps) {
   const pointersRef = useRef(new Map<number, Point>())
   const pinchRef = useRef<{ dist: number; zoom: number; anchor: Point } | null>(null)
   const draftRef = useRef<Draft | null>(null)
+  const labelEditorRef = useRef<HTMLTextAreaElement>(null)
+  const labelOpenedAtRef = useRef(0)
 
   const [draft, setDraftState] = useState<Draft | null>(null)
   const [guides, setGuides] = useState<Guide[]>([])
@@ -186,6 +189,42 @@ export function Canvas({ sceneRef }: CanvasProps) {
     })
   }, [])
 
+  const createLabel = useCallback(
+    (point: Point) => {
+      const state = useBoard.getState()
+      state.begin()
+      const label = { id: uid('label'), x: point.x, y: point.y, text: '', size: 18 }
+      state.update((d) => {
+        d.labels = [...d.labels, label]
+      })
+      state.setSelection([label.id])
+      labelOpenedAtRef.current = performance.now()
+      setEditing({ kind: 'label', id: label.id })
+    },
+    [setEditing],
+  )
+
+  const finishEditing = useCallback(
+    (force = false) => {
+      if (editing?.kind === 'label') {
+        const state = useBoard.getState()
+        const label = state.doc.labels.find((l) => l.id === editing.id)
+        if (label && !label.text.trim()) {
+          if (!force && performance.now() - labelOpenedAtRef.current < 260) {
+            labelEditorRef.current?.focus()
+            return
+          }
+          state.update((d) => {
+            d.labels = d.labels.filter((l) => l.id !== editing.id)
+          })
+          state.setSelection([])
+        }
+      }
+      setEditing(null)
+    },
+    [editing, setEditing],
+  )
+
   const beginMove = useCallback(
     (event: ReactPointerEvent, ids: string[]) => {
       const state = useBoard.getState()
@@ -308,7 +347,7 @@ export function Canvas({ sceneRef }: CanvasProps) {
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button === 2) return
-    if (editing) setEditing(null)
+    if (editing) finishEditing(true)
     pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
 
     const state = useBoard.getState()
@@ -404,13 +443,7 @@ export function Canvas({ sceneRef }: CanvasProps) {
     }
 
     if (state.tool === 'text') {
-      state.begin()
-      const label = { id: uid('label'), x: point.x, y: point.y, text: '', size: 18 }
-      state.update((d) => {
-        d.labels = [...d.labels, label]
-      })
-      state.setSelection([label.id])
-      setEditing({ kind: 'label', id: label.id })
+      gestureRef.current = { kind: 'text', start: point }
       return
     }
 
@@ -495,11 +528,10 @@ export function Canvas({ sceneRef }: CanvasProps) {
           ...state.ui.arrowStyle,
         })
       } else {
-        const snapped = snapArrowPoint(point)
-        setSnapPoint(snapped.target ? snapped.point : null)
+        setSnapPoint(null)
         setDraft({
           kind: 'arrow',
-          points: [gesture.start, snapped.point],
+          points: [gesture.start, point],
           mode: state.ui.arrowMode,
           ...state.ui.arrowStyle,
         })
@@ -625,6 +657,10 @@ export function Canvas({ sceneRef }: CanvasProps) {
         setArrowDraft([gesture.start])
         setArrowHover(gesture.start)
       }
+    }
+
+    if (gesture.kind === 'text') {
+      createLabel(worldAt(event.clientX, event.clientY))
     }
 
     if (gesture.kind === 'brush' && current?.kind === 'brush') {
@@ -780,17 +816,6 @@ export function Canvas({ sceneRef }: CanvasProps) {
     })
   }
 
-  const finishEditing = () => {
-    if (editingLabel && !editingLabel.text.trim()) {
-      const state = useBoard.getState()
-      state.update((d) => {
-        d.labels = d.labels.filter((l) => l.id !== editingLabel.id)
-      })
-      state.setSelection([])
-    }
-    setEditing(null)
-  }
-
   const gridStyle =
     settings.grid === 'blank'
       ? {}
@@ -817,6 +842,17 @@ export function Canvas({ sceneRef }: CanvasProps) {
       )
     : 0
   const labelEditorHeight = editingLabel ? Math.max(24, editingLabel.size * ui.zoom * 1.35) : 0
+
+  useEffect(() => {
+    if (editing?.kind !== 'label') return
+    const el = labelEditorRef.current
+    if (!el) return
+    const frame = requestAnimationFrame(() => {
+      el.focus()
+      el.select()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [editing])
 
   return (
     <div
@@ -868,11 +904,11 @@ export function Canvas({ sceneRef }: CanvasProps) {
           autoFocus
           value={editingShape.label}
           onChange={(e) => setShapeLabel(editingShape.id, e.target.value)}
-          onBlur={finishEditing}
+          onBlur={() => finishEditing(false)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault()
-              finishEditing()
+              finishEditing(true)
             }
           }}
           onPointerDown={(e) => e.stopPropagation()}
@@ -897,19 +933,27 @@ export function Canvas({ sceneRef }: CanvasProps) {
 
       {editingLabel ? (
         <textarea
-          autoFocus
+          ref={labelEditorRef}
+          id="swiss-board-label-editor"
+          name="label"
+          aria-label="Label text"
           value={editingLabel.text}
           onChange={(e) => setLabelText(editingLabel.id, e.target.value)}
-          onBlur={finishEditing}
+          onBlur={() => finishEditing(false)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault()
-              finishEditing()
+              finishEditing(true)
+            }
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              finishEditing(true)
             }
           }}
           onPointerDown={(e) => e.stopPropagation()}
+          placeholder="TYPE LABEL"
           spellCheck={false}
-          className="absolute z-20 resize-none overflow-hidden border-2 border-[var(--accent-primary)] bg-[var(--surface-ui)] px-1 font-semibold outline-none"
+          className="absolute z-50 resize-none overflow-hidden border-2 border-[var(--accent-primary)] bg-[var(--surface-ui)] px-1 font-semibold outline-none placeholder:text-[var(--text-muted)]"
           style={{
             left: clamp(8, editingLabel.x * ui.zoom + ui.pan.x - 3, window.innerWidth - labelEditorWidth - 8),
             top: clamp(
@@ -931,19 +975,22 @@ export function Canvas({ sceneRef }: CanvasProps) {
       {editingArrow && editingArrowAnchor ? (
         <textarea
           autoFocus
+          id="swiss-board-arrow-label"
+          name="route-label"
+          aria-label="Route label"
           value={editingArrow.label ?? ''}
           onChange={(e) => setArrowLabel(editingArrow.id, e.target.value)}
-          onBlur={finishEditing}
+          onBlur={() => finishEditing(false)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault()
-              finishEditing()
+              finishEditing(true)
             }
           }}
           onPointerDown={(e) => e.stopPropagation()}
           placeholder="ROUTE LABEL"
           spellCheck={false}
-          className="absolute z-20 resize-none overflow-hidden border-2 border-[var(--accent-primary)] bg-[var(--surface-ui)] px-3 py-1 text-center font-bold uppercase tracking-[0.06em] outline-none placeholder:text-[var(--text-muted)]"
+          className="absolute z-50 resize-none overflow-hidden border-2 border-[var(--accent-primary)] bg-[var(--surface-ui)] px-3 py-1 text-center font-bold uppercase tracking-[0.06em] outline-none placeholder:text-[var(--text-muted)]"
           style={{
             left: Math.max(10, Math.min(window.innerWidth - 200, editingArrowAnchor.x * ui.zoom + ui.pan.x - 90)),
             top: clamp(8, editingArrowAnchor.y * ui.zoom + ui.pan.y - 42, window.innerHeight - 36),

@@ -82,11 +82,14 @@ export function ArrowBar() {
         ? 'max-sm:left-2 max-sm:right-[86px] max-sm:w-auto max-sm:max-w-none max-sm:translate-x-0'
         : ''
 
+  const bottomClass =
+    dock === 'bottom' ? 'bottom-[88px] max-sm:bottom-[136px]' : 'bottom-4 max-sm:bottom-20'
+
   return (
     <div
       role="group"
       aria-label="Arrow controls"
-      className={`pop-in fixed bottom-4 left-1/2 z-50 w-max max-w-[calc(100vw-20px)] -translate-x-1/2 border-2 border-[var(--surface-border)] bg-[var(--surface-ui)] p-1.5 max-sm:bottom-20 ${dockClass}`}
+      className={`pop-in fixed left-1/2 z-50 w-max max-w-[calc(100vw-20px)] -translate-x-1/2 border-2 border-[var(--surface-border)] bg-[var(--surface-ui)] p-1.5 ${bottomClass} ${dockClass}`}
     >
       <div className="flex flex-wrap items-center justify-center gap-1">
         <span className="swiss-kicker px-2">Route</span>
