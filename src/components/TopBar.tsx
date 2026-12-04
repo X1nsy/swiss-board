@@ -27,7 +27,7 @@ export function TopBar({ onOpenSettings }: { onOpenSettings: () => void }) {
           onClick={onOpenSettings}
           aria-label="Open settings"
           title="Settings"
-          className="settings-pill"
+          className="ui-square"
         >
           <Ellipsis size={20} strokeWidth={2.2} />
         </button>

@@ -5,8 +5,6 @@ import {
   Circle,
   DoorOpen,
   Eraser,
-  GripHorizontal,
-  GripVertical,
   LayoutGrid,
   MapPin,
   Minus,
@@ -57,6 +55,16 @@ type Drag = {
   x: number
   y: number
   moved: boolean
+}
+
+function GripDots({ horizontal }: { horizontal: boolean }) {
+  return (
+    <span aria-hidden="true" className={`grid gap-[3px] ${horizontal ? 'grid-cols-3' : 'grid-cols-2'}`}>
+      {Array.from({ length: 6 }, (_, index) => (
+        <span key={index} className="block h-[2px] w-[2px] bg-current" />
+      ))}
+    </span>
+  )
 }
 
 export function Dock() {
@@ -552,14 +560,14 @@ export function Dock() {
             title="Drag to move · double-click to minimize"
             onPointerDown={startGripDrag}
             onDoubleClick={minimize}
-            className={`grid shrink-0 cursor-grab place-items-center text-[var(--text-muted)] transition-colors duration-[120ms] hover:bg-[var(--text-primary)] hover:text-[var(--surface-ui)] active:cursor-grabbing ${
+            className={`dock-grip ${
               horizontal ? 'h-10 w-6' : 'h-7 w-full'
             }`}
           >
             {horizontal ? (
-              <GripHorizontal size={16} strokeWidth={1.8} />
+              <GripDots horizontal />
             ) : (
-              <GripVertical size={16} strokeWidth={1.8} />
+              <GripDots horizontal={false} />
             )}
           </button>
 

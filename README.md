@@ -40,6 +40,8 @@ npm run preview    # serve the production build
 - **History** — Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z (or Ctrl + Y).
 - **Six themes** — Minimal Swiss, Dark Mode, Blueprint, Cyberpunk, Vellum Draft, Sage
   Botanical. Everything — canvas, grid, strokes, arrows, toolbars — switches instantly.
+- **Tabbed settings** — one 44 px icon opens a Swiss panel split into Theme, Canvas,
+  Guides, Units and Board tabs. Arrow keys move between tabs; every change saves locally.
 - **Floating-to-docked toolbar** — click the `+` to open the full rail at that spot, or
   drag the `+` and release within 24 px of either side to dock. Drop it in the lower centre
   and it snaps into a horizontal bar along the bottom edge. Drag the rail grip to move it
