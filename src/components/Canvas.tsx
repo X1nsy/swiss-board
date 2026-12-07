@@ -20,6 +20,8 @@ import {
 import type { Guide } from '../lib/geometry'
 import { thinPoints, uid } from '../lib/brush'
 import { resetView } from '../lib/resetView'
+import { cursorFor } from '../lib/cursor'
+import { themeById } from '../theme'
 import { Scene } from './Scene'
 import { Overlay, type HandleId } from './Overlay'
 
@@ -871,13 +873,7 @@ export function Canvas({ sceneRef }: CanvasProps) {
   const cursor =
     space || panning
       ? 'grab'
-      : tool === 'select'
-        ? 'default'
-        : tool === 'text'
-          ? 'text'
-          : tool === 'eraser'
-            ? 'cell'
-            : 'crosshair'
+      : cursorFor(tool, themeById(settings.theme))
 
   const displayDraft: Draft | null = arrowDraft
     ? {
