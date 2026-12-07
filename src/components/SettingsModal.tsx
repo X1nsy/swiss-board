@@ -493,7 +493,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 4 }}
             transition={{ duration: 0.16, ease: 'linear' }}
-            className="max-h-[calc(100dvh-32px)] w-full max-w-[720px] overflow-y-auto border-2 border-[var(--surface-border)] bg-[var(--surface-ui)]"
+            className="scroll-thin max-h-[calc(100dvh-32px)] w-full max-w-[720px] overflow-y-auto border-2 border-[var(--surface-border)] bg-[var(--surface-ui)]"
           >
             <div className="flex items-start justify-between gap-4 p-5 pb-4 sm:p-7 sm:pb-5">
               <div className="min-w-0">

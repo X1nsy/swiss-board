@@ -40,8 +40,16 @@ export function ZoomPill({ onReset, onExport, exporting }: ZoomPillProps) {
       className={`fixed right-4 z-30 ${dock === 'bottom' ? 'bottom-4 max-sm:bottom-[84px]' : 'bottom-4'}`}
     >
       <div className="ui-pill">
-        <span className="num px-2 text-[12px] font-bold tracking-[0.02em]" aria-live="polite">
-          {Math.round(zoom * 100)}%
+        <span aria-live="polite">
+          <button
+            type="button"
+            onClick={onReset}
+            aria-label={`Zoom ${Math.round(zoom * 100)}%. Reset zoom to 100%.`}
+            title={`Zoom ${Math.round(zoom * 100)}% — click or press 0 to reset`}
+            className="num px-2 py-1 text-[12px] font-bold tracking-[0.02em] transition-colors duration-[120ms] hover:bg-[var(--text-primary)] hover:text-[var(--surface-ui)]"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
         </span>
 
         {canReset ? (
@@ -49,7 +57,7 @@ export function ZoomPill({ onReset, onExport, exporting }: ZoomPillProps) {
             type="button"
             onClick={onReset}
             aria-label="Reset zoom to 100%"
-            title="Reset zoom to 100%"
+            title="Reset zoom to 100% (or press 0)"
             className="ctl zoom-reset"
           >
             <RotateCcw size={15} strokeWidth={2} />

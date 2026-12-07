@@ -19,6 +19,7 @@ import {
 } from '../lib/geometry'
 import type { Guide } from '../lib/geometry'
 import { thinPoints, uid } from '../lib/brush'
+import { resetView } from '../lib/resetView'
 import { Scene } from './Scene'
 import { Overlay, type HandleId } from './Overlay'
 
@@ -847,6 +848,7 @@ export function Canvas({ sceneRef }: CanvasProps) {
         p: () => useBoard.getState().setTool('pin'),
         t: () => useBoard.getState().setTool('text'),
         e: () => useBoard.getState().setTool('eraser'),
+        0: () => resetView(),
       }
       const action = map[event.key.toLowerCase()]
       if (action) action()

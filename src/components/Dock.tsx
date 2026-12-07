@@ -611,6 +611,9 @@ export function Dock() {
                 }}
               >
                 <Icon size={19} strokeWidth={1.9} />
+                <span className="rail-key" aria-hidden="true">
+                  {item.shortcut}
+                </span>
               </button>
             )
           })}

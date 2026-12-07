@@ -10,7 +10,7 @@ import { BoardBoundary } from './components/BoardBoundary'
 import { SettingsModal } from './components/SettingsModal'
 import { useBoard } from './store'
 import { applyTheme } from './theme'
-import { contentBounds } from './lib/geometry'
+import { resetView } from './lib/resetView'
 import { exportBoard } from './lib/export'
 
 export default function App() {
@@ -35,32 +35,6 @@ export default function App() {
     return () => {
       if (toastTimer.current) window.clearTimeout(toastTimer.current)
     }
-  }, [])
-
-  const resetView = useCallback(() => {
-    const start = useBoard.getState().ui
-    const bounds = contentBounds(useBoard.getState().doc)
-    const targetZoom = 1
-    const targetPan = bounds
-      ? {
-          x: window.innerWidth / 2 - (bounds.x + bounds.w / 2),
-          y: window.innerHeight / 2 - (bounds.y + bounds.h / 2),
-        }
-      : start.pan
-    const startedAt = performance.now()
-    const step = (now: number) => {
-      const t = Math.min(1, (now - startedAt) / 420)
-      const eased = 1 - Math.pow(1 - t, 3)
-      useBoard.getState().setUi({
-        zoom: start.zoom + (targetZoom - start.zoom) * eased,
-        pan: {
-          x: start.pan.x + (targetPan.x - start.pan.x) * eased,
-          y: start.pan.y + (targetPan.y - start.pan.y) * eased,
-        },
-      })
-      if (t < 1) requestAnimationFrame(step)
-    }
-    requestAnimationFrame(step)
   }, [])
 
   const handleExport = useCallback(
