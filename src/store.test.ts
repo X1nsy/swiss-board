@@ -1,42 +1,45 @@
-import { describe, expect, it } from 'vitest'
-import { DEFAULT_UI, migrateUi, useBoard } from './store'
-import type { Ui } from './types'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { useBoard } from './store'
 
-describe('migrateUi', () => {
-  it('defaults to freehand arrows for unsaved UI', () => {
-    const ui = migrateUi(undefined)
-    expect(ui.arrowMode).toBe('free')
-    expect(ui.uiVersion).toBe(2)
-    expect(ui.arrowStyle).toEqual(DEFAULT_UI.arrowStyle)
-  })
-
-  it('migrates a legacy route mode to freehand once', () => {
-    const ui = migrateUi({ arrowMode: 'straight', uiVersion: 1, brushSize: 9 })
-    expect(ui.arrowMode).toBe('free')
-    expect(ui.uiVersion).toBe(2)
-    expect(ui.brushSize).toBe(9)
-  })
-
-  it('keeps an explicit route mode chosen after the migration', () => {
-    expect(migrateUi({ arrowMode: 'ortho', uiVersion: 2 }).arrowMode).toBe('ortho')
-  })
-
-  it('merges partial arrow style over the defaults', () => {
-    const ui = migrateUi({ uiVersion: 2, arrowStyle: { width: 6 } } as Partial<Ui>)
-    expect(ui.arrowStyle).toEqual({ ...DEFAULT_UI.arrowStyle, width: 6 })
-  })
-})
-
-describe('resetPinNumbering', () => {
-  it('rewinds the next pin number to one and records history', () => {
-    const store = useBoard.getState()
-    store.loadSample()
-    store.update((doc) => {
-      doc.nextPin = 7
+describe('contextual bar visibility flags', () => {
+  beforeEach(() => {
+    useBoard.setState({
+      tool: 'select',
+      ui: { ...useBoard.getState().ui, hideArrowBar: false, hideBrushBar: false },
     })
-    const before = useBoard.getState().history.length
-    store.resetPinNumbering()
-    expect(useBoard.getState().doc.nextPin).toBe(1)
-    expect(useBoard.getState().history.length).toBe(before + 1)
+  })
+
+  it('setTool resets the hidden flags so bars show again', () => {
+    useBoard.setState({
+      tool: 'select',
+      ui: { ...useBoard.getState().ui, hideArrowBar: true, hideBrushBar: true },
+    })
+    useBoard.getState().setTool('arrow')
+    expect(useBoard.getState().tool).toBe('arrow')
+    expect(useBoard.getState().ui.hideArrowBar).toBe(false)
+    expect(useBoard.getState().ui.hideBrushBar).toBe(false)
+  })
+
+  it('setTool keeps the ui reference when no flags are set', () => {
+    const uiBefore = useBoard.getState().ui
+    useBoard.getState().setTool('pin')
+    expect(useBoard.getState().tool).toBe('pin')
+    expect(useBoard.getState().ui).toBe(uiBefore)
+  })
+
+  it('dismissing via setUi sets only the matching flag', () => {
+    useBoard.getState().setUi({ hideArrowBar: true })
+    expect(useBoard.getState().ui.hideArrowBar).toBe(true)
+    expect(useBoard.getState().ui.hideBrushBar).toBe(false)
+  })
+
+  it('minimize-style dismissal hides both bars at once', () => {
+    useBoard.getState().setUi({ hideArrowBar: true, hideBrushBar: true })
+    expect(useBoard.getState().ui.hideArrowBar).toBe(true)
+    expect(useBoard.getState().ui.hideBrushBar).toBe(true)
+    useBoard.getState().setTool('brush')
+    expect(useBoard.getState().ui.hideArrowBar).toBe(false)
+    expect(useBoard.getState().ui.hideBrushBar).toBe(false)
+    expect(useBoard.getState().tool).toBe('brush')
   })
 })

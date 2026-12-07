@@ -19,11 +19,12 @@ export function BrushBar() {
   const tool = useBoard((s) => s.tool)
   const ui = useBoard((s) => s.ui)
   const dock = useBoard((s) => s.ui.dock)
+  const hidden = useBoard((s) => s.ui.hideBrushBar)
   const themeId = useBoard((s) => s.settings.theme)
   const setUi = useBoard((s) => s.setUi)
   const theme = themeById(themeId)
 
-  if (tool !== 'brush') return null
+  if (tool !== 'brush' || hidden) return null
 
   const ink = INKS.find((entry) => entry.id === ui.brushKind) ?? INKS[0]
   const size = Math.min(ink.max, Math.max(ink.min, ui.brushSize))

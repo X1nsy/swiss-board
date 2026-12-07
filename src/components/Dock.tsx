@@ -226,7 +226,7 @@ export function Dock() {
           }
       : fab
     setFab(next)
-    setUi({ dock: null, dockPos: next })
+    setUi({ dock: null, dockPos: next, hideArrowBar: true, hideBrushBar: true })
     setOpen(false)
     setShapeMenu(false)
   }, [dock, fab, setUi])
@@ -603,11 +603,18 @@ export function Dock() {
                   if (item.id === 'shapes') {
                     setShapeMenu((v) => !v)
                     setOpen(false)
-                  } else {
-                    useBoard.getState().setTool(item.id)
-                    setShapeMenu(false)
-                    setOpen(false)
+                    return
                   }
+                  const state = useBoard.getState()
+                  const sameTool = state.tool === item.id
+                  state.setTool(item.id)
+                  if (item.id === 'arrow' && sameTool && !state.ui.hideArrowBar) {
+                    state.setUi({ hideArrowBar: true })
+                  } else if (item.id === 'brush' && sameTool && !state.ui.hideBrushBar) {
+                    state.setUi({ hideBrushBar: true })
+                  }
+                  setShapeMenu(false)
+                  setOpen(false)
                 }}
               >
                 <Icon size={19} strokeWidth={1.9} />

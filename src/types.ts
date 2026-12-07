@@ -104,6 +104,8 @@ export interface Ui {
   brushSize: number
   brushKind: InkKind
   brushColor: string
+  hideArrowBar: boolean
+  hideBrushBar: boolean
   uiVersion: number
   dock: DockSide
   dockPos: Point | null

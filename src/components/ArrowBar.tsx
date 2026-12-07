@@ -17,11 +17,12 @@ export function ArrowBar() {
   const arrowStyle = useBoard((s) => s.ui.arrowStyle)
   const showLength = useBoard((s) => s.settings.showArrowLength)
   const dock = useBoard((s) => s.ui.dock)
+  const hidden = useBoard((s) => s.ui.hideArrowBar)
   const setUi = useBoard((s) => s.setUi)
   const setSettings = useBoard((s) => s.setSettings)
 
   const targets = arrows.filter((arrow) => selection.includes(arrow.id))
-  if (tool !== 'arrow' && !(tool === 'select' && targets.length > 0)) return null
+  if (hidden || (tool !== 'arrow' && !(tool === 'select' && targets.length > 0))) return null
 
   const active = targets[0]
   const activeMode = active?.mode ?? arrowMode

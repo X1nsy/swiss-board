@@ -31,6 +31,8 @@ export const DEFAULT_UI: Ui = {
   brushSize: 4,
   brushKind: 'pen',
   brushColor: '#111111',
+  hideArrowBar: false,
+  hideBrushBar: false,
   uiVersion: 2,
   dock: null,
   dockPos: null,
@@ -170,7 +172,12 @@ export const useBoard = create<BoardState>((set, get) => ({
   history: [],
   future: [],
 
-  setTool: (tool) => set({ tool }),
+  setTool: (tool) =>
+    set((s) =>
+      s.ui.hideArrowBar || s.ui.hideBrushBar
+        ? { tool, ui: { ...s.ui, hideArrowBar: false, hideBrushBar: false } }
+        : { tool },
+    ),
 
   setSelection: (ids) => set({ selection: ids }),
 
